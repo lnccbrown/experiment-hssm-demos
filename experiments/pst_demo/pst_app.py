@@ -6,7 +6,12 @@ __generated_with = "0.21.1"
 # Play in the browser, explore learning curves, simulate players, fit with HSSM, illustrate recovery once.
 # Entry point: ``marimo run experiments/pst_demo/pst_app.py``.
 
-app = marimo.App(width="medium", css_file="pst_app.css", app_title="Probabilistic Selection Task")
+app = marimo.App(
+    width="medium",
+    css_file="../experiment_style.css",
+    html_head_file="theme_head.html",
+    app_title="Probabilistic Selection Task",
+)
 
 
 @app.cell
@@ -98,23 +103,23 @@ def _(project_root):
 def _(mo, np):
     def step_header(number, title, lead, anchor):
         return mo.Html(
-            f'<div class="pst-step" id="{anchor}"><span class="pst-step__num">{number}</span>'
-            f'<div><h2 class="pst-step__title">{title}</h2><p class="pst-step__lead">{lead}</p></div></div>'
+            f'<div class="exp-step" id="{anchor}"><span class="exp-step__num">{number}</span>'
+            f'<div><h2 class="exp-step__title">{title}</h2><p class="exp-step__lead">{lead}</p></div></div>'
         )
 
     def note(html, kind="hint", label=None):
         """Compact message; kind is hint, empty, warn, danger or success (styles in pst_app.css)."""
-        label_html = f'<span class="pst-note__label">{label}</span> ' if label else ""
-        return mo.Html(f'<div class="pst-note pst-note--{kind}">{label_html}{html}</div>')
+        label_html = f'<span class="exp-note__label">{label}</span> ' if label else ""
+        return mo.Html(f'<div class="exp-note exp-note--{kind}">{label_html}{html}</div>')
 
     def tiles(items, *, sentences=False):
         """Number tiles from (label, value, caption); sentences=True gives wider tiles for a full sentence."""
         cells = "".join(
-            f'<div class="pst-stat"><div class="pst-stat__label">{label}</div>'
-            f'<div class="pst-stat__value">{value}</div><div class="pst-stat__caption">{caption}</div></div>'
+            f'<div class="exp-stat"><div class="exp-stat__label">{label}</div>'
+            f'<div class="exp-stat__value">{value}</div><div class="exp-stat__caption">{caption}</div></div>'
             for label, value, caption in items
         )
-        return mo.Html(f'<div class="pst-stats{" pst-stats--sentences" if sentences else ""}">{cells}</div>')
+        return mo.Html(f'<div class="exp-stats{" exp-stats--sentences" if sentences else ""}">{cells}</div>')
 
     def posterior_html(table):
         has_truth = "true" in table.columns
@@ -125,7 +130,7 @@ def _(mo, np):
         for row in table.itertuples(index=False):
             truth = ""
             if has_truth:
-                mark = '<span class="pst-ok">&#10003;</span>' if row.recovered else '<span class="pst-miss">&#10007;</span>'
+                mark = '<span class="exp-ok">&#10003;</span>' if row.recovered else '<span class="exp-miss">&#10007;</span>'
                 truth = f'<td class="num">{row.true:.3f} {mark}</td>'
             r_hat = "—" if not np.isfinite(row.r_hat) else f"{row.r_hat:.2f}"
             body.append(
@@ -139,7 +144,7 @@ def _(mo, np):
             )
         return mo.vstack(
             [
-                mo.Html(f'<table class="pst-table"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'),
+                mo.Html(f'<table class="exp-table"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'),
                 mo.md(
                     "<small>Estimate = posterior mean. With four chains, r&#770; should be ≤ 1.01; effective sample "
                     "size (ESS) and Monte Carlo standard error (MCSE) quantify numerical precision.</small>"
@@ -159,10 +164,12 @@ def _(mo):
 
 
 @app.cell
-def _(mo):
+def _(mo, project_root):
+    from experiments.tasks_demo.task_switcher import TASK_PST, sidebar_task_header
+
     mo.sidebar(
         [
-            mo.md("### Probabilistic Selection Task"),
+            sidebar_task_header(mo, current=TASK_PST, project_root=project_root),
             mo.nav_menu(
                 {
                     "#play": "1 · Play",
@@ -183,7 +190,7 @@ def _(mo):
 def _(mo, project_root, pst_css):
     import base64 as _base64
 
-    _logo = _base64.b64encode((project_root / "assets" / "logo" / "hssm_white.png").read_bytes()).decode("ascii")
+    _logo = _base64.b64encode((project_root / "assets" / "logo" / "mobius_transparent.png").read_bytes()).decode("ascii")
     _steps = "".join(
         f'<a href="#{anchor}">{label}</a>'
         for anchor, label in [
@@ -198,13 +205,13 @@ def _(mo, project_root, pst_css):
         [
             mo.Html(f"<style>{pst_css()}</style>"),
             mo.Html(
-                '<div class="pst-hero">'
-                f'<img class="pst-hero__logo" alt="HSSM" src="data:image/png;base64,{_logo}" />'
+                '<div class="exp-hero">'
+                f'<img class="exp-hero__logo" alt="HSSM" src="data:image/png;base64,{_logo}" />'
                 "<h1>Probabilistic Selection Task · shortened variant</h1>"
                 "<p>Two symbols appear; one of them is correct more often, but never always. Play for a few "
                 "minutes, then see how a reinforcement-learning model explains both <strong>what</strong> you "
                 "chose and <strong>how fast</strong> you chose it.</p>"
-                f'<div class="pst-hero__steps">{_steps}</div>'
+                f'<div class="exp-hero__steps">{_steps}</div>'
                 "</div>"
             ),
             mo.accordion(
@@ -363,7 +370,7 @@ def _(human_df, mo, note, np, pa, tiles):
                 ("Best symbol chosen", f"{_s['choose_A']:.0%}", "final round"),
                 ("Worst symbol avoided", f"{_s['avoid_B']:.0%}", "final round"),
             ]
-        _out = mo.vstack([mo.Html('<h4 class="pst-subhead">Your game</h4>'), tiles(_items)], gap=0.5)
+        _out = mo.vstack([mo.Html('<h4 class="exp-subhead">Your game</h4>'), tiles(_items)], gap=0.5)
     _out
     return
 

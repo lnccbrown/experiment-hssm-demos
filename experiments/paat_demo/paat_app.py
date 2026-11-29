@@ -4,7 +4,8 @@ __generated_with = "0.21.1"
 app = marimo.App(
     width="medium",
     app_title="Probabilistic Approach-Avoidance Task",
-    css_file="paat_app.css",
+    css_file="../experiment_style.css",
+    html_head_file="theme_head.html",
 )
 
 
@@ -89,23 +90,24 @@ def _(mo):
 
     def step_header(number, title, lead, anchor):
         return mo.Html(
-            f'<div class="paat-step" id="{anchor}"><span class="paat-step__number">{number}</span>'
-            f"<div><h2>{title}</h2><p>{lead}</p></div></div>"
+            f'<div class="exp-step" id="{anchor}"><span class="exp-step__num">{number}</span>'
+            f'<div><h2 class="exp-step__title">{title}</h2>'
+            f'<p class="exp-step__lead">{lead}</p></div></div>'
         )
 
     def note(text, kind="hint", label=None):
-        prefix = f'<span class="paat-note__label">{label}</span> ' if label else ""
-        return mo.Html(f'<div class="paat-note paat-note--{kind}">{prefix}{text}</div>')
+        prefix = f'<span class="exp-note__label">{label}</span> ' if label else ""
+        return mo.Html(f'<div class="exp-note exp-note--{kind}">{prefix}{text}</div>')
 
     def tiles(items):
         body = "".join(
-            '<div class="paat-stat">'
-            f'<div class="paat-stat__label">{label}</div>'
-            f'<div class="paat-stat__value">{value}</div>'
-            f'<div class="paat-stat__caption">{caption}</div></div>'
+            '<div class="exp-stat">'
+            f'<div class="exp-stat__label">{label}</div>'
+            f'<div class="exp-stat__value">{value}</div>'
+            f'<div class="exp-stat__caption">{caption}</div></div>'
             for label, value, caption in items
         )
-        return mo.Html(f'<div class="paat-stats">{body}</div>')
+        return mo.Html(f'<div class="exp-stats">{body}</div>')
 
     def table_html(table):
         truth = "true" in table.columns
@@ -126,9 +128,9 @@ def _(mo):
             if truth:
                 if row.true == row.true:
                     if row.covered is None or row.covered != row.covered:
-                        mark = '<span class="paat-muted">not assessed</span>'
+                        mark = '<span class="exp-muted">not assessed</span>'
                     else:
-                        mark = '<span class="paat-ok">✓</span>' if bool(row.covered) else '<span class="paat-miss">✕</span>'
+                        mark = '<span class="exp-ok">✓</span>' if bool(row.covered) else '<span class="exp-miss">✕</span>'
                     recovery = f'<td class="num">{row.true:.3f} {mark}</td>'
                 else:
                     recovery = '<td class="num">—</td>'
@@ -142,7 +144,7 @@ def _(mo):
                 f'<td class="num">{metric(row.ess_tail, 0)}</td>{recovery}</tr>'
             )
         return mo.Html(
-            f'<div class="paat-table-wrap"><table class="paat-table"><thead><tr>{head}</tr></thead>'
+            f'<div class="exp-table-wrap"><table class="exp-table"><thead><tr>{head}</tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table></div>'
         )
 
@@ -161,7 +163,7 @@ def _(mo):
         figure.savefig(buffer, format="png", dpi=145, bbox_inches="tight")
         plt.close(figure)
         encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
-        return mo.Html(f'<div class="paat-figure"><img src="data:image/png;base64,{encoded}" /></div>')
+        return mo.Html(f'<div class="exp-figure"><img src="data:image/png;base64,{encoded}" /></div>')
 
     return matplotlib_image, note, step_header, table_html, tiles
 
@@ -174,10 +176,12 @@ def _(mo):
 
 
 @app.cell
-def _(mo):
+def _(mo, project_root):
+    from experiments.tasks_demo.task_switcher import TASK_PAAT, sidebar_task_header
+
     mo.sidebar(
         [
-            mo.md("### PAAT · HSSM ecosystem"),
+            sidebar_task_header(mo, current=TASK_PAAT, project_root=project_root),
             mo.nav_menu(
                 {
                     "#play": "1 · Play",
@@ -198,7 +202,7 @@ def _(mo):
 def _(mo, paat_css, project_root):
     import base64 as _base64
 
-    _logo = _base64.b64encode((project_root / "assets" / "logo" / "hssm_white.png").read_bytes()).decode("ascii")
+    _logo = _base64.b64encode((project_root / "assets" / "logo" / "mobius_transparent.png").read_bytes()).decode("ascii")
     _path = "".join(
         f'<a href="#{anchor}">{label}</a>'
         for anchor, label in (
@@ -213,15 +217,15 @@ def _(mo, paat_css, project_root):
         [
             mo.Html(f"<style>{paat_css()}</style>"),
             mo.Html(
-                '<div class="paat-hero">'
-                f'<img class="paat-hero__logo" alt="HSSM" src="data:image/png;base64,{_logo}" />'
+                '<div class="exp-hero">'
+                f'<img class="exp-hero__logo" alt="HSSM" src="data:image/png;base64,{_logo}" />'
                 "<h1>Probabilistic Approach-Avoidance Task</h1>"
                 "<p>Choose between uncertain reward and aversive outcomes, then follow the same data through "
                 "<strong>ssm-simulators</strong> and the built-in HSSM <code>angle</code> model.</p>"
-                f'<div class="paat-hero__path">{_path}</div></div>'
+                f'<div class="exp-hero__steps">{_path}</div></div>'
             ),
             mo.Html(
-                '<div class="paat-model-strip">'
+                '<div class="exp-model-strip exp-model-strip--params">'
                 "<div>Probabilities<br><strong>PAAT trials</strong></div>"
                 "<div>Trial-wise drift<br><strong>regression</strong></div>"
                 "<div>Collapsing bounds<br><strong>ssm-simulators</strong></div>"

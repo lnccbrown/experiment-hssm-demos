@@ -41,48 +41,6 @@ body {
   width: 100%;
 }
 
-.demo-results-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.demo-results-heading {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #111;
-}
-
-.demo-results-charts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-}
-
-#demo-chart-acc,
-#demo-chart-rt {
-  display: inline-block;
-}
-
-.demo-results-empty {
-  font-size: 1rem;
-  color: #444;
-  text-align: center;
-}
-
-.demo-results-restart {
-  margin: 0.5rem 0 0;
-  font-size: 0.95rem;
-  line-height: 1.5;
-  color: #444;
-  text-align: center;
-}
-
 /* RunnerConfig.focus_guard: shown while the frame cannot receive key presses. Clicks pass through. */
 .runner-focus-guard {
   position: fixed;

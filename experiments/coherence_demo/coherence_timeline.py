@@ -11,16 +11,19 @@ from schemas.experimentGenerator import ExperimentGenerator
 from schemas.timelines.constant_stimuli_afc_timeline import constant_stimuli_afc_timeline
 from schemas.trial_generator import FactorTrialGenerator
 
-import motion_stimulus_plugin  # noqa: F401 — registers motion_rdk stimulus plugin
+import experiments.coherence_demo.motion_stimulus_plugin  # noqa: F401 — registers motion_rdk
 
 INTRO_TRIAL: dict[str, object] = {
     "type": "html-button-response",
     "stimulus": (
-        '<div style="font-size:20px;line-height:1.6;text-align:center;">'
-        "Press left arrow for motion to the left, and right arrow for motion to the right"
+        '<div class="coherence-panel">'
+        "<h2>Judge the motion direction</h2>"
+        "<p>Press <kbd>&larr;</kbd> when the dots move left, and <kbd>&rarr;</kbd> when they move right.</p>"
+        "<p>Some displays are clearer than others. Do your best on every trial.</p>"
+        '<p class="coherence-muted">Click the task window if you see “Click here to play,” then start.</p>'
         "</div>"
     ),
-    "choices": ["click here to begin."],
+    "choices": ["Start"],
     "button_layout": "grid",
     "grid_rows": 1,
     "grid_columns": 1,
@@ -48,9 +51,9 @@ FEEDBACK_TRIAL: dict[str, object] = {
         "const j = window.__jsPsychInstance;"
         "const d = j.data.get().last(1).values()[0] || {};"
         "const ok = !!d.correct;"
+        "const kind = ok ? 'win' : 'loss';"
         "const txt = ok ? 'Correct' : 'Incorrect';"
-        "const color = ok ? '#15803d' : '#dc2626';"
-        "return `<div style=\"font-size:30px;font-weight:700;color:${color};text-align:center;\">${txt}</div>`;"
+        "return `<div class=\"coherence-feedback coherence-feedback--${kind}\">${txt}</div>`;"
         "}"
     ),
     "choices": "NO_KEYS",
@@ -59,7 +62,7 @@ FEEDBACK_TRIAL: dict[str, object] = {
 
 
 def coherence_runner_config(*, title: str = "jsPsych Demo", session_id: str | None = None) -> RunnerConfig:
-    """Runner settings for the coherence demo iframe."""
+    """Runner settings for the coherence demo iframe (focus guard + chart end screen)."""
     return RunnerConfig(
         title=title,
         plugins=("html-keyboard-response", "html-button-response"),
@@ -69,9 +72,12 @@ def coherence_runner_config(*, title: str = "jsPsych Demo", session_id: str | No
         ),
         extra_styles=("renderers/motion_coherence/motion_coherence.css",),
         input_arrow_keys=True,
+        focus_guard=True,
         results_session_id=session_id,
         show_results_charts=True,
         results_task_filter="motion_coherence",
+        results_view="JsPsychDemoCharts",
+        load_vega=True,
     )
 
 
