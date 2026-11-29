@@ -1,33 +1,16 @@
 import marimo
 
+__generated_with = "0.21.1"
+
 # Marimo app: motion-coherence demo with forward ``DdmActor`` (ssm-simulators DDM).
-# Wires sliders, participant demo iframe, simulation, and HSSM fitting.
 # Entry point: ``marimo run experiments/coherence_demo/ssm_coherence_demo.py``.
 
-# Ensure project root is importable when running via
-# `marimo run experiments/coherence_demo/ssm_coherence_demo.py`.
-import sys
-from pathlib import Path
-
-def resolve_repo_paths() -> tuple[Path, Path]:
-    """Locate ``experiments/coherence_demo`` and repo root (marimo-safe)."""
-    for candidate in (Path.cwd(), *Path.cwd().parents):
-        app_dir = candidate / "experiments" / "coherence_demo"
-        if (
-            app_dir.is_dir()
-            and (candidate / "schemas").is_dir()
-            and (candidate / "actors").is_dir()
-        ):
-            return app_dir, candidate
-    app_dir = Path(__file__).resolve().parent
-    return app_dir, app_dir.parents[2]
-
-
-_APP_DIR, _PROJECT_ROOT = resolve_repo_paths()
-if str(_PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(_PROJECT_ROOT))
-
-app = marimo.App(width="full", css_file="coherence_demo.css")
+app = marimo.App(
+    width="medium",
+    css_file="../experiment_style.css",
+    html_head_file="theme_head.html",
+    app_title="Motion Coherence · DDM Actor",
+)
 
 
 @app.cell
@@ -35,35 +18,20 @@ def _():
     import sys
     from pathlib import Path
 
-    import numpy as np
-    import pandas as pd
     import marimo as mo
 
-    for candidate in (Path.cwd(), *Path.cwd().parents):
-        _app_dir = candidate / "experiments" / "coherence_demo"
-        if (
-            _app_dir.is_dir()
-            and (candidate / "schemas").is_dir()
-            and (candidate / "actors").is_dir()
-        ):
-            app_dir, project_root = _app_dir, candidate
-            break
-    else:
-        raise RuntimeError(
-            "Could not find repo root (need schemas/ and actors/). "
-            "Run marimo from the simulator project directory."
-        )
-
+    _notebook_dir = mo.notebook_dir()
+    project_root = _notebook_dir.resolve().parents[1] if _notebook_dir else Path.cwd()
     if str(project_root) not in sys.path:
         sys.path.insert(0, str(project_root))
-    if str(app_dir) not in sys.path:
-        sys.path.insert(0, str(app_dir))
-
-    return mo, np, pd, app_dir, project_root
+    return mo, project_root
 
 
 @app.cell
-def _(mo, project_root):
+def _(project_root):
+    import numpy as np
+    import pandas as pd
+
     from actors.ssm_actor import DdmActor
     from analysis.hssm_pipeline import (
         fit_hssm_model,
@@ -71,36 +39,41 @@ def _(mo, project_root):
         summarize_posterior,
     )
     from analysis.plotting import behavior_summary_charts
+    from experiments.coherence_demo.coherence_timeline import (
+        build_coherence_demo_levels,
+        build_coherence_timeline,
+        coherence_runner_config,
+    )
+    from experiments.coherence_demo.motion_coherence_export import (
+        FIT_DF_COLUMNS,
+        motion_trials_dataframe,
+    )
     from renderers.motion_coherence.motion_coherence_stimulus import (
         motion_coherence_preview_iframe_html,
     )
     from runtime.embed import render_srcdoc_iframe
-    from motion_coherence_export import FIT_DF_COLUMNS, motion_trials_dataframe
     from runtime.jspsych_export import create_jspsych_marimo_bridge
     from runtime.jspsych_runner import build_jspsych_runner_html
     from schemas.experimentGenerator import ExperimentGenerator
     from schemas.trial_generator import FactorTrialGenerator
-    from coherence_timeline import (
-        build_coherence_demo_levels,
-        build_coherence_timeline,
-        coherence_runner_config,
-    )
 
     return (
-        ExperimentGenerator,
-        FactorTrialGenerator,
         DdmActor,
+        ExperimentGenerator,
+        FIT_DF_COLUMNS,
+        FactorTrialGenerator,
+        behavior_summary_charts,
         build_coherence_demo_levels,
         build_coherence_timeline,
         build_jspsych_runner_html,
-        behavior_summary_charts,
         coherence_runner_config,
         create_jspsych_marimo_bridge,
         fit_hssm_model,
         motion_coherence_preview_iframe_html,
-        project_root,
-        FIT_DF_COLUMNS,
         motion_trials_dataframe,
+        np,
+        pd,
+        project_root,
         render_srcdoc_iframe,
         summarize_behavior,
         summarize_posterior,
@@ -108,46 +81,179 @@ def _(mo, project_root):
 
 
 @app.cell
-def _(app_dir, mo, project_root):
-    import base64
+def _(mo):
+    def step_header(number, title, lead, anchor):
+        return mo.Html(
+            f'<div class="exp-step" id="{anchor}">'
+            f'<span class="exp-step__num">{number}</span>'
+            f'<div><h2 class="exp-step__title">{title}</h2>'
+            f'<p class="exp-step__lead">{lead}</p></div></div>'
+        )
 
-    logo_b64 = base64.b64encode(
-        (project_root / "assets" / "logo" / "hssm_white.png").read_bytes()
-    ).decode("ascii")
-    logo_block = mo.Html(
-        f'<div class="coherence-demo-logo-block">'
-        f'<img alt="HSSM" src="data:image/png;base64,{logo_b64}" />'
-        f"</div>"
-    )
-    hook_b64 = base64.b64encode(
-        (app_dir / "assets" / "coherenceToDDMHook.png").read_bytes()
-    ).decode("ascii")
-    hook_block = mo.Html(
-        '<div class="coherence-demo-hook-block">'
-        '<img class="coherence-demo-hook-img" '
-        'alt="Random dot motion task linked to a drift diffusion model" '
-        f'src="data:image/png;base64,{hook_b64}" />'
-        "</div>"
-    )
-    intro_title = mo.md(
-        "## Demonstration of an experiment-to-HSSM pipeline for a motion coherence task with a DDM actor"
-    )
-    intro_body = mo.md(
-        r"""
-This example simulates a **binary left/right motion task** at **three coherence levels** you set with the sliders (shown side-by-side).
+    def note(html, kind="hint", label=None):
+        label_html = (
+            f'<span class="exp-note__label">{label}</span> ' if label else ""
+        )
+        return mo.Html(
+            f'<div class="exp-note exp-note--{kind}">{label_html}{html}</div>'
+        )
 
-- **Actor**: ``DdmActor`` — forward **DDM** via ssm-simulators; signed evidence maps to drift \(v\), boundary \(a\), starting point \(z\), and non-decision time \(t\).
-- **Task**: trials are generated and run in the in-browser demonstration.
-- **Fit**: fits a **HSSM** DDM with drift \(v\) regressed on coherence (`stim_level`, proportion).
+    def tiles(items):
+        cells = "".join(
+            f'<div class="exp-stat">'
+            f'<div class="exp-stat__label">{label}</div>'
+            f'<div class="exp-stat__value">{value}</div>'
+            f'<div class="exp-stat__caption">{caption}</div></div>'
+            for label, value, caption in items
+        )
+        return mo.Html(f'<div class="exp-stats">{cells}</div>')
+
+    def table_html(table):
+        cols = list(table.columns)
+        head = "".join(f"<th>{col}</th>" for col in cols)
+        body = []
+        for row in table.itertuples(index=False):
+            cells = []
+            for value in row:
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    cells.append(f'<td class="num">{value}</td>')
+                else:
+                    cells.append(f"<td>{value}</td>")
+            body.append(f"<tr>{''.join(cells)}</tr>")
+        return mo.Html(
+            '<div class="exp-table-wrap">'
+            f'<table class="exp-table"><thead><tr>{head}</tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table></div>'
+        )
+
+    def matplotlib_image(plot_object):
+        import base64
+        import io
+
+        import matplotlib.pyplot as plt
+
+        figure = getattr(plot_object, "figure", None)
+        if figure is None:
+            figure = getattr(plot_object, "fig", None)
+        if figure is None and hasattr(plot_object, "get_figure"):
+            figure = plot_object.get_figure()
+        if figure is None:
+            figure = plot_object
+        buffer = io.BytesIO()
+        figure.savefig(buffer, format="png", dpi=145, bbox_inches="tight")
+        plt.close(figure)
+        encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+        return mo.Html(
+            f'<div class="exp-figure">'
+            f'<img alt="HSSM model cartoon" src="data:image/png;base64,{encoded}" />'
+            f"</div>"
+        )
+
+    return matplotlib_image, note, step_header, table_html, tiles
+
+
+@app.cell
+def _(mo):
+    get_sim, set_sim = mo.state(None)
+    get_fit, set_fit = mo.state(None)
+    return get_fit, get_sim, set_fit, set_sim
+
+
+@app.cell
+def _(mo, project_root):
+    from experiments.tasks_demo.task_switcher import TASK_COHERENCE, sidebar_task_header
+
+    mo.sidebar(
+        [
+            sidebar_task_header(mo, current=TASK_COHERENCE, project_root=project_root),
+            mo.nav_menu(
+                {
+                    "#play": "1 · Play",
+                    "#explore": "2 · Explore",
+                    "#simulate": "3 · Simulate",
+                    "#fit": "4 · Fit",
+                    "#check": "5 · Check",
+                },
+                orientation="vertical",
+            ),
+        ],
+        footer=mo.md(
+            "<small>Actor: DdmActor (ssm-simulators). Fitting: HSSM.</small>"
+        ),
+    )
+    return
+
+
+@app.cell
+def _(mo, project_root):
+    import base64 as _base64
+
+    _logo = _base64.b64encode(
+        (project_root / "assets" / "logo" / "mobius_transparent.png").read_bytes()
+    ).decode("ascii")
+    _hook = _base64.b64encode(
+        (
+            project_root
+            / "experiments"
+            / "coherence_demo"
+            / "assets"
+            / "coherenceToDDMHook.png"
+        ).read_bytes()
+    ).decode("ascii")
+    _steps = "".join(
+        f'<a href="#{anchor}">{label}</a>'
+        for anchor, label in [
+            ("play", "1 · Play"),
+            ("explore", "2 · Explore"),
+            ("simulate", "3 · Simulate"),
+            ("fit", "4 · Fit"),
+            ("check", "5 · Check"),
+        ]
+    )
+    mo.vstack(
+        [
+            mo.Html(
+                '<div class="exp-hero">'
+                f'<img class="exp-hero__logo" alt="HSSM" src="data:image/png;base64,{_logo}" />'
+                "<h1>Motion Coherence · DDM Actor</h1>"
+                "<p>Set three coherence levels, try the left/right motion task in the browser, "
+                "simulate participants with a forward DDM actor, then fit an HSSM DDM "
+                "whose drift depends on coherence.</p>"
+                f'<div class="exp-hero__steps">{_steps}</div>'
+                "</div>"
+            ),
+            mo.accordion(
+                {
+                    "What is being modeled?": mo.vstack(
+                        [
+                            mo.md(
+                                r"""
+**Task.** Binary left/right random-dot motion at three coherence levels (A/B/C).
+
+**Actor.** `DdmActor` maps signed evidence to drift \(v\), boundary \(a\), starting point \(z\),
+and non-decision time \(t\), then draws responses from ssm-simulators (`model=ddm`).
+
+**Fit.** HSSM fits a DDM with drift \(v\) regressed on coherence (`stim_level`).
 """
+                            ),
+                            mo.Html(
+                                '<div class="exp-model-strip">'
+                                '<img alt="Random dot motion linked to a drift diffusion model" '
+                                f'src="data:image/png;base64,{_hook}" /></div>'
+                            ),
+                        ],
+                        gap=0.6,
+                    )
+                }
+            ),
+        ],
+        gap=0.6,
     )
-    mo.vstack([logo_block, intro_title, hook_block, intro_body], gap=0.75)
     return
 
 
 @app.cell
 def _():
-    # Motion stimulus display (coherence app only).
     MOTION_CANVAS_WIDTH = 500
     MOTION_CANVAS_HEIGHT = 260
     MOTION_PREVIEW_WIDTH = 220
@@ -220,11 +326,6 @@ def _(mo):
     lvl1 = mo.ui.slider(0.0, 1.0, value=0.2, step=0.05, label="Coherence A (proportion)")
     lvl2 = mo.ui.slider(0.0, 1.0, value=0.5, step=0.05, label="Coherence B (proportion)")
     lvl3 = mo.ui.slider(0.0, 1.0, value=0.8, step=0.05, label="Coherence C (proportion)")
-    return lvl1, lvl2, lvl3
-
-
-@app.cell
-def _(mo):
     dot_lifetime_s = mo.ui.number(
         start=0.01,
         stop=10.0,
@@ -232,23 +333,49 @@ def _(mo):
         step=0.01,
         label="Dot lifetime (s)",
     )
-    return (dot_lifetime_s,)
+    demo_trials_per_level = mo.ui.number(
+        start=1,
+        stop=20,
+        value=5,
+        label="Trials per level (demo)",
+    )
+    demo_restart = mo.ui.button(
+        value=0, on_click=lambda value: value + 1, label="New session"
+    )
+    return demo_restart, demo_trials_per_level, dot_lifetime_s, lvl1, lvl2, lvl3
 
 
 @app.cell
 def _(
+    MOTION_CANVAS_HEIGHT,
+    MOTION_CANVAS_WIDTH,
     MOTION_N_DOTS,
     MOTION_PREVIEW_HEIGHT,
     MOTION_PREVIEW_WIDTH,
     MOTION_SEED,
     MOTION_SPEED_PX_S,
+    build_coherence_demo_levels,
+    build_coherence_timeline,
+    build_jspsych_runner_html,
+    coherence_runner_config,
+    demo_restart,
+    demo_trials_per_level,
     dot_lifetime_s,
     lvl1,
     lvl2,
     lvl3,
+    make_motion_coherence_trials,
     mo,
     motion_coherence_preview_iframe_html,
+    render_srcdoc_iframe,
+    step_header,
 ):
+    import secrets as _secrets
+
+    # Do not depend on exported results: completing a demo must not rebuild its iframe.
+    _ = demo_restart.value
+    demo_session_id = _secrets.token_urlsafe(18)
+    demo_iframe_id = f"coherence-demo-{demo_session_id}"
     _lifetime = max(0.01, float(dot_lifetime_s.value or 0.1))
 
     def preview(stim_level: float, label: str):
@@ -264,65 +391,6 @@ def _(
         )
         return mo.Html(html)
 
-    panel = mo.vstack(
-        [
-            mo.md("### Stimulus Selection for Simulation"),
-            dot_lifetime_s,
-            mo.hstack(
-                [
-                    mo.vstack([preview(lvl1.value, "A"), lvl1], gap=0.4),
-                    mo.vstack([preview(lvl2.value, "B"), lvl2], gap=0.4),
-                    mo.vstack([preview(lvl3.value, "C"), lvl3], gap=0.4),
-                ],
-                gap=1.2,
-                justify="center",
-            ),
-        ],
-        gap=0.5,
-    )
-    panel
-    return
-
-
-@app.cell
-def _(mo):
-    demo_trials_per_level = mo.ui.number(
-        start=1,
-        stop=20,
-        value=5,
-        label="Trials per level (count, demonstration)",
-    )
-    demo_restart = mo.ui.refresh(label="Restart demo")
-    return demo_restart, demo_trials_per_level
-
-
-@app.cell
-def _(
-    MOTION_CANVAS_HEIGHT,
-    MOTION_CANVAS_WIDTH,
-    MOTION_N_DOTS,
-    MOTION_SEED,
-    MOTION_SPEED_PX_S,
-    build_coherence_demo_levels,
-    build_coherence_timeline,
-    build_jspsych_runner_html,
-    demo_restart,
-    demo_trials_per_level,
-    dot_lifetime_s,
-    lvl1,
-    lvl2,
-    lvl3,
-    make_motion_coherence_trials,
-    mo,
-    coherence_runner_config,
-    render_srcdoc_iframe,
-):
-    import secrets as _secrets
-
-    _ = demo_restart.value
-    demo_session_id = _secrets.token_urlsafe(18)
-    demo_iframe_id = f"coherence-demo-{demo_session_id}"
-    _lifetime = max(0.01, float(dot_lifetime_s.value or 0.1))
     a = max(0.0, min(1.0, float(lvl1.value)))
     b = max(0.0, min(1.0, float(lvl2.value)))
     c = max(0.0, min(1.0, float(lvl3.value)))
@@ -345,27 +413,48 @@ def _(
     )
     demo_html = build_jspsych_runner_html(
         demo_timeline,
-        config=coherence_runner_config(title="Motion coherence demo", session_id=demo_session_id),
-    )
-    demo_iframe = mo.Html(
-        render_srcdoc_iframe(
-            demo_html, title="Motion coherence demo", height=520, iframe_id=demo_iframe_id
-        )
+        config=coherence_runner_config(
+            title="Motion coherence demo", session_id=demo_session_id
+        ),
     )
     mo.vstack(
         [
-            mo.md("### Demonstration"),
-            mo.md(
-                f"_{reps} trials per stim level ({n_motion} motion trials across A, B, C). "
-                "Motion direction is random each trial. "
-                "When you finish, the **Plots** section below updates with your results "
-                "(and summary charts also appear in this window)._"
+            step_header(
+                1,
+                "Play",
+                f"{reps} trials per level ({n_motion} motion trials). "
+                "Preview coherence A/B/C, then run the browser demo with the arrow keys. "
+                "Motion direction is random each trial.",
+                "play",
             ),
-            demo_trials_per_level,
-            demo_iframe,
-            demo_restart,
+            mo.hstack(
+                [
+                    mo.vstack([preview(lvl1.value, "A"), lvl1], gap=0.4),
+                    mo.vstack([preview(lvl2.value, "B"), lvl2], gap=0.4),
+                    mo.vstack([preview(lvl3.value, "C"), lvl3], gap=0.4),
+                ],
+                gap=1.0,
+                justify="start",
+                wrap=True,
+            ),
+            mo.hstack(
+                [dot_lifetime_s, demo_trials_per_level, demo_restart],
+                justify="start",
+                align="end",
+                gap=1.5,
+                wrap=True,
+            ),
+            mo.Html(
+                render_srcdoc_iframe(
+                    demo_html,
+                    title="Motion coherence demo",
+                    height=520,
+                    style="display:block;border:1px solid rgba(100,116,139,.3);border-radius:14px;",
+                    iframe_id=demo_iframe_id,
+                )
+            ),
         ],
-        gap=0.5,
+        gap=0.8,
     )
     return demo_iframe_id, demo_session_id
 
@@ -386,6 +475,98 @@ def _(demo_results, motion_trials_dataframe):
 
 
 @app.cell
+def _(demo_df, mo, note, tiles):
+    if demo_df.empty:
+        _demo_stats = note(
+            "Finish the demo above to see your accuracy and response times here.",
+            kind="empty",
+        )
+    else:
+        _acc = float(demo_df["correct"].mean())
+        _rt = float(demo_df["rt"].mean())
+        _demo_stats = tiles(
+            [
+                ("Trials", f"{len(demo_df)}", "completed motion trials"),
+                ("Accuracy", f"{_acc:.0%}", "correct choices"),
+                ("Mean RT", f"{_rt:.2f} s", "across completed trials"),
+            ]
+        )
+    mo.vstack([mo.md("#### Your demo"), _demo_stats], gap=0.5)
+    return
+
+
+@app.cell
+def _(
+    FIT_DF_COLUMNS,
+    behavior_summary_charts,
+    demo_df,
+    get_sim,
+    mo,
+    note,
+    pd,
+    step_header,
+    summarize_behavior,
+    table_html,
+):
+    import altair as alt
+
+    _stored = get_sim()
+    _df = _stored if _stored is not None else pd.DataFrame(columns=FIT_DF_COLUMNS)
+    _header = step_header(
+        2,
+        "Explore",
+        "Compare accuracy and response times from your demo and simulated participants.",
+        "explore",
+    )
+    _tabs: dict[str, object] = {}
+    if not _df.empty:
+        by = summarize_behavior(_df)
+        by_labeled = by.rename(
+            columns={
+                "stim_level": "coherence (proportion)",
+                "acc": "accuracy (proportion)",
+                "rt_mean": "mean RT (s)",
+                "rt_med": "median RT (s)",
+                "n": "trials (count)",
+            }
+        )
+        _tabs["Simulation"] = mo.vstack(
+            [
+                table_html(by_labeled),
+                mo.ui.altair_chart(behavior_summary_charts(by, alt=alt)),
+            ],
+            gap=0.6,
+        )
+    if not demo_df.empty:
+        by_demo = summarize_behavior(demo_df)
+        by_demo_labeled = by_demo.rename(
+            columns={
+                "stim_level": "coherence (proportion)",
+                "acc": "accuracy (proportion)",
+                "rt_mean": "mean RT (s)",
+                "rt_med": "median RT (s)",
+                "n": "trials (count)",
+            }
+        )
+        _tabs["Your demo"] = mo.vstack(
+            [
+                table_html(by_demo_labeled),
+                mo.ui.altair_chart(behavior_summary_charts(by_demo, alt=alt)),
+            ],
+            gap=0.6,
+        )
+    if not _tabs:
+        _body = note(
+            "Run the demo (step 1) or simulation (step 3) to populate Explore.",
+            kind="empty",
+        )
+    else:
+        _body = mo.ui.tabs(_tabs)
+    mo.vstack([_header, _body], gap=0.8)
+    return
+
+
+@app.cell
 def _(mo):
     n_trials = mo.ui.number(
         start=10,
@@ -399,7 +580,6 @@ def _(mo):
         value=3,
         label="Participants (count)",
     )
-
     v_intercept = mo.ui.number(
         start=-3.0,
         stop=3.0,
@@ -449,9 +629,7 @@ def _(mo):
         step=0.05,
         label="Lapse RT extra (s, added to t)",
     )
-
-    run_sim = mo.ui.run_button(label="Run simulation")
-
+    run_sim = mo.ui.run_button(label="Run simulation", kind="success")
     return (
         boundary_a,
         lapse,
@@ -477,56 +655,52 @@ def _(
     ndt,
     run_sim,
     starting_z,
+    step_header,
     v_intercept,
     v_scale,
 ):
-    simulator_info_row = mo.Html(
-        """
-<div class="coherence-demo-simulator-info">
-  <details>
-    <summary aria-label="How the simulated actor works">
-      <span>Simulator Info</span>
-      <span class="coherence-demo-simulator-info__badge">?</span>
-    </summary>
-    <div class="coherence-demo-simulator-info__panel">
-      <p><strong>Experiment.</strong> For each participant, the app
-      runs every combination of the three coherence levels (A/B/C) and your chosen trial count.
-      Each trial is a binary left/right motion discrimination with random direction, using the
-      same side-strength encoding as the browser demo.</p>
-      <p><strong>Actor.</strong> Responses are generated by
-      <code>DdmActor</code>: alternative strengths map to signed evidence and trial drift
-      <em>v = v_intercept + v_scale × (strength<sub>right</sub> − strength<sub>left</sub>)</em>;
-      one forward draw from ssm-simulators (<code>model=ddm</code>) with boundary <code>a</code>,
-      starting point <code>z</code>, and non-decision time <code>t</code>. Lapse trials use a
-      random choice and <code>t + lapse_rt_extra</code>.</p>
-      <p><strong>Output.</strong> Run simulation builds a trial-level table
-      (accuracy, RT in s) used by the summary table, plots, and (after fitting) HSSM.</p>
-    </div>
-  </details>
-</div>
-"""
-    )
-
     mo.vstack(
         [
-            mo.md("### Simulation"),
+            step_header(
+                3,
+                "Simulate",
+                "Generate synthetic participants with DdmActor (ssm-simulators), then compare them in Explore.",
+                "simulate",
+            ),
+            mo.hstack(
+                [n_trials, n_actors, run_sim],
+                gap=1,
+                justify="start",
+                align="end",
+                wrap=True,
+            ),
             mo.accordion(
                 {
                     "DDM simulator settings": mo.vstack(
                         [
-                            mo.hstack([n_trials, n_actors], gap=1),
-                            mo.hstack([v_intercept, v_scale, boundary_a], gap=1),
-                            mo.hstack([starting_z, ndt, lapse], gap=1),
-                            mo.hstack([lapse_rt_extra], gap=1),
+                            mo.hstack([v_intercept, v_scale, boundary_a], gap=1, wrap=True),
+                            mo.hstack([starting_z, ndt, lapse], gap=1, wrap=True),
+                            mo.hstack([lapse_rt_extra], gap=1, wrap=True),
                         ],
                         gap=0.6,
                     ),
+                    "How the simulator works": mo.md(
+                        """
+**Experiment.** For each participant, every coherence level (A/B/C) is run with your chosen
+trial count. Each trial is binary left/right motion with random direction.
+
+**Actor.** `DdmActor` maps alternative strengths to signed evidence and trial drift
+`v = v_intercept + v_scale × (strength_right − strength_left)`, then draws one forward
+sample from ssm-simulators (`model=ddm`) with boundary `a`, starting point `z`, and
+non-decision time `t`. Lapse trials use a random choice and `t + lapse_rt_extra`.
+
+**Output.** The trial table feeds Explore plots and (after fitting) HSSM.
+"""
+                    ),
                 }
             ),
-            run_sim,
-            simulator_info_row,
         ],
-        gap=0.5,
+        gap=0.8,
     )
     return
 
@@ -537,35 +711,32 @@ def _(
     ExperimentGenerator,
     FIT_DF_COLUMNS,
     boundary_a,
+    get_sim,
     lapse,
     lapse_rt_extra,
-    make_motion_coherence_trials,
-    motion_stimulus_to_strengths,
     lvl1,
     lvl2,
     lvl3,
+    make_motion_coherence_trials,
     mo,
+    motion_stimulus_to_strengths,
     n_actors,
     n_trials,
     ndt,
+    note,
     np,
     pd,
     run_sim,
+    set_sim,
     starting_z,
     v_intercept,
     v_scale,
 ):
-    if not run_sim.value:
-        df = pd.DataFrame(columns=FIT_DF_COLUMNS)
-        _sim_out = mo.md("_Click **Run simulation** to generate synthetic data._")
-    else:
+    if run_sim.value:
         condition_levels = [max(0.0, float(s.value)) for s in (lvl1, lvl2, lvl3)]
-
         nT = max(10, min(300, int(n_trials.value or 100)))
         nS = max(1, min(30, int(n_actors.value or 3)))
-
         rng = np.random.default_rng(12345)
-
         experiment = ExperimentGenerator()
         for level in condition_levels:
             experiment.add_trial_generator(
@@ -594,247 +765,187 @@ def _(
             n_subjects=nS,
             ndt=float(ndt.value),
         )
+        set_sim(pd.DataFrame(rows))
 
-        df = pd.DataFrame(rows)
-        _sim_out = df
-    _sim_out
-    return df
-
-
-@app.cell
-def _(df, mo, summarize_behavior):
-    by = summarize_behavior(df)
+    _stored = get_sim()
+    df = _stored if _stored is not None else pd.DataFrame(columns=FIT_DF_COLUMNS)
     if df.empty:
-        _summary = mo.md("_No simulation data yet._")
+        _sim_note = note(
+            "Click <strong>Run simulation</strong> to generate synthetic data.",
+            kind="empty",
+        )
     else:
-        by_labeled = by.rename(
-            columns={
-                "stim_level": "coherence (proportion)",
-                "acc": "accuracy (proportion)",
-                "rt_mean": "mean RT (s)",
-                "rt_med": "median RT (s)",
-                "n": "trials (count)",
-            }
+        _sim_note = note(
+            f"Simulated <strong>{df['subj'].nunique()}</strong> participant(s), "
+            f"<strong>{len(df)}</strong> trials.",
+            kind="success",
         )
-        _summary = mo.vstack(
-            [
-                mo.md("### Simulated behavior summary"),
-                mo.Html(by_labeled.to_html(index=False, classes="dataframe")),
-            ],
-            gap=0.5,
-        )
-    _summary
-    return by
-
-
-@app.cell
-def _(
-    behavior_summary_charts,
-    by,
-    demo_df,
-    df,
-    mo,
-    summarize_behavior,
-):
-    import altair as alt
-
-    sim_has = not df.empty
-    demo_has = not demo_df.empty
-
-    if not sim_has and not demo_has:
-        _plots = mo.md("_No plots yet. Run the simulation or complete the demonstration._")
-    else:
-        columns: list[object] = []
-        if sim_has:
-            sim_charts = mo.ui.altair_chart(behavior_summary_charts(by, alt=alt))
-            columns.append(
-                mo.vstack([mo.md("**Simulation**"), sim_charts], gap=0.35, align="center")
-            )
-        if demo_has:
-            by_demo = summarize_behavior(demo_df)
-            demo_charts = mo.ui.altair_chart(behavior_summary_charts(by_demo, alt=alt))
-            columns.append(
-                mo.vstack([mo.md("**User Demo Data**"), demo_charts], gap=0.35, align="center")
-            )
-        _plots = mo.vstack(
-            [mo.md("### Plots"), mo.hstack(columns, gap=1, align="start")],
-            gap=0.5,
-        )
-    _plots
-    return
+    _sim_note
+    return df,
 
 
 @app.cell
 def _(mo):
     hssm_data_source = mo.ui.radio(
-        options=["Simulation", "Demo"],
-        value="Simulation",
-        label="HSSM data source",
+        options=["Simulated participants", "Your demo"],
+        value="Simulated participants",
+        label="Data to fit",
+        inline=True,
     )
-    return hssm_data_source,
+    fit_settings = mo.ui.dictionary(
+        {
+            "draws": mo.ui.number(
+                start=100,
+                stop=2000,
+                step=100,
+                value=600,
+                label="Posterior draws",
+            ),
+            "tune": mo.ui.number(
+                start=100,
+                stop=2000,
+                step=100,
+                value=600,
+                label="Warm-up draws",
+            ),
+            "chains": mo.ui.number(
+                start=1,
+                stop=4,
+                step=1,
+                value=2,
+                label="Chains",
+            ),
+        }
+    )
+    run_fit = mo.ui.run_button(label="Run HSSM fit", kind="success")
+    return fit_settings, hssm_data_source, run_fit
 
 
 @app.cell
-def _(mo):
-    fit_draws = mo.ui.number(
-        start=100,
-        stop=2000,
-        value=600,
-        step=100,
-        label="HSSM posterior draws (samples)",
-    )
-    fit_tune = mo.ui.number(
-        start=100,
-        stop=2000,
-        value=600,
-        step=100,
-        label="HSSM warmup tune (samples)",
-    )
-    fit_chains = mo.ui.number(
-        start=1,
-        stop=4,
-        value=2,
-        step=1,
-        label="HSSM MCMC chains (count)",
-    )
-    return fit_chains, fit_draws, fit_tune
-
-
-@app.cell
-def _(
-    demo_df,
-    df,
-    fit_chains,
-    fit_draws,
-    fit_tune,
-    hssm_data_source,
-    mo,
-):
-    _use_demo = hssm_data_source.value == "Demo"
-    _has_data = not demo_df.empty if _use_demo else not df.empty
-    run_fit = mo.ui.run_button(label="Run HSSM fit", disabled=not _has_data)
+def _(fit_settings, hssm_data_source, mo, run_fit, step_header):
     mo.vstack(
         [
-            mo.md("### HSSM fitting"),
+            step_header(
+                4,
+                "Fit",
+                "Estimate an HSSM DDM with drift depending on coherence.",
+                "fit",
+            ),
             hssm_data_source,
             mo.accordion(
-                {
-                    "Fitting settings": mo.vstack(
-                        [mo.hstack([fit_draws, fit_tune, fit_chains], gap=1)],
-                        gap=0.6,
-                    ),
-                }
+                {"Sampler settings": fit_settings.hstack(justify="start", gap=1, wrap=True)}
             ),
             run_fit,
         ],
-        gap=0.5,
+        gap=0.8,
     )
-    return run_fit
+    return
 
 
 @app.cell
 def _(
     demo_df,
     df,
-    fit_chains,
-    fit_draws,
-    fit_tune,
+    fit_hssm_model,
+    fit_settings,
     hssm_data_source,
     mo,
-    fit_hssm_model,
+    note,
     run_fit,
+    set_fit,
     summarize_posterior,
 ):
     mo.stop(not run_fit.value)
-
-    fit_df = demo_df if hssm_data_source.value == "Demo" else df
-    _source = hssm_data_source.value.lower()
-    header = mo.md(f"### HSSM fit ({_source} data, DDM drift depends on coherence)")
+    _use_demo = hssm_data_source.value == "Your demo"
+    fit_df = demo_df if _use_demo else df
+    mo.stop(
+        fit_df.empty,
+        note(
+            "No data to fit yet: finish the demo (step 1) or run a simulation (step 3).",
+            kind="warn",
+        ),
+    )
+    _settings = {name: int(value) for name, value in fit_settings.value.items()}
     model, idata = fit_hssm_model(
         fit_df,
-        draws=int(fit_draws.value),
-        tune=int(fit_tune.value),
-        chains=int(fit_chains.value),
+        draws=_settings["draws"],
+        tune=_settings["tune"],
+        chains=_settings["chains"],
     )
     summ = summarize_posterior(idata)
-    _blocks = [mo.md("#### Posterior summary"), mo.Html(summ.to_html(classes="dataframe"))]
-    if int(fit_chains.value) < 2:
-        _blocks.append(
-            mo.Html(
-                '<div class="coherence-demo-hssm-chain-warning">'
-                "Note: convergence diagnostics like <code>r_hat</code> require at least 2 chains; "
-                "current fit used 1 chain."
-                "</div>"
-            )
-        )
-    summary_block = mo.vstack(_blocks, gap=0.5)
-    mo.vstack([header, summary_block], gap=0.75)
-    return fit_df, idata, model
+    set_fit(
+        {
+            "fit_df": fit_df,
+            "model": model,
+            "idata": idata,
+            "summ": summ,
+            "chains": _settings["chains"],
+            "source": hssm_data_source.value,
+        }
+    )
+    note(
+        f"Fit complete on <strong>{hssm_data_source.value.lower()}</strong> "
+        f"({len(fit_df)} trials).",
+        kind="success",
+    )
+    return
 
 
 @app.cell
-def _(fit_df, idata, mo, model):
-    import base64 as _base64
-    import io as _io
-
+def _(get_fit, matplotlib_image, mo, note, step_header, table_html):
     import hssm.plotting as _hplot
-    _idata_pp = model.sample_posterior_predictive(
-        dt=idata,
-        inplace=False,
-        include_group_specific=False,
-        kind="response",
-    )
-    _ax_or_grid = _hplot.plot_model_cartoon(
-        model,
-        dt=_idata_pp,
-        data=fit_df,
-        predictive_group="posterior_predictive",
-        plot_data=True,
-        n_samples=20,
-        plot_predictive_samples=True,
-        bins=100,
-        title="HSSM Model Cartoon",
-        xlabel="Response time (s)",
-    )
 
-    _obj = _ax_or_grid[0] if isinstance(_ax_or_grid, list) and _ax_or_grid else _ax_or_grid
-    _fig = getattr(_obj, "figure", None) or getattr(_obj, "fig", None)
-    if _fig is None and hasattr(_obj, "get_figure"):
-        _fig = _obj.get_figure()
-    if _fig is None:
-        raise TypeError(f"Unexpected plot object type: {type(_obj)}")
-    _w, _h = _fig.get_size_inches()
-    _scale = 2.0 / 3.0
-    _fig.set_size_inches(max(1.5, _w * _scale), max(1.0, _h * _scale))
-    for _ax in _fig.axes:
-        _ax.title.set_fontsize(max(6, _ax.title.get_fontsize() * _scale))
-        _ax.xaxis.label.set_fontsize(max(6, _ax.xaxis.label.get_fontsize() * _scale))
-        _ax.yaxis.label.set_fontsize(max(6, _ax.yaxis.label.get_fontsize() * _scale))
-        _ax.tick_params(axis="both", labelsize=max(6, 10 * _scale))
-        _legend = _ax.get_legend()
-        if _legend is not None:
-            _legend.set_title(
-                _legend.get_title().get_text(),
-                prop={"size": max(6, 10 * _scale)},
+    _header = step_header(
+        5,
+        "Check",
+        "Inspect the posterior and the HSSM model cartoon.",
+        "check",
+    )
+    _fit = get_fit()
+    if _fit is None:
+        _body = note(
+            "Run <strong>Run HSSM fit</strong> in step 4 to populate Check.",
+            kind="empty",
+        )
+    else:
+        _parts = [table_html(_fit["summ"])]
+        if int(_fit["chains"]) < 2:
+            _parts.append(
+                note(
+                    "Convergence diagnostics like <code>r_hat</code> require at least 2 chains; "
+                    "current fit used 1 chain.",
+                    kind="warn",
+                )
             )
-            for _txt in _legend.get_texts():
-                _txt.set_fontsize(max(6, _txt.get_fontsize() * _scale))
-            _legend.borderpad *= _scale
-            _legend.labelspacing *= _scale
-            _legend.handlelength *= _scale
-            _legend.handletextpad *= _scale
-            _legend.borderaxespad *= _scale
-
-    _buf = _io.BytesIO()
-    _fig.savefig(_buf, format="png", dpi=150, bbox_inches="tight")
-    _buf.seek(0)
-    _b64 = _base64.b64encode(_buf.read()).decode("ascii")
-    _img = mo.Html(
-        f'<img class="coherence-demo-cartoon-img" alt="HSSM model cartoon" '
-        f'src="data:image/png;base64,{_b64}" />'
-    )
-    _out = mo.vstack([mo.md("### HSSM model cartoon"), _img], gap=0.5)
-    _out
+        _idata_pp = _fit["model"].sample_posterior_predictive(
+            idata=_fit["idata"],
+            inplace=False,
+            include_group_specific=False,
+            kind="response",
+        )
+        _ax_or_grid = _hplot.plot_model_cartoon(
+            _fit["model"],
+            idata=_idata_pp,
+            data=_fit["fit_df"],
+            predictive_group="posterior_predictive",
+            plot_data=True,
+            n_samples=20,
+            plot_predictive_samples=True,
+            bins=100,
+            title="HSSM Model Cartoon",
+            xlabel="Response time (s)",
+        )
+        _obj = (
+            _ax_or_grid[0]
+            if isinstance(_ax_or_grid, list) and _ax_or_grid
+            else _ax_or_grid
+        )
+        _parts_tabs = {
+            "Posterior": mo.vstack(_parts, gap=0.5),
+            "Model cartoon": matplotlib_image(_obj),
+        }
+        _body = mo.ui.tabs(_parts_tabs)
+    mo.vstack([_header, _body], gap=0.8)
     return
 
 

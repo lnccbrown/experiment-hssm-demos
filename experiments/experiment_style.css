@@ -1,0 +1,311 @@
+/* Shared marimo chrome for PAAT / PST / coherence demos.
+   Per-app CSS sets --exp-accent, --exp-accent-rgb, --exp-hero-gradient. */
+
+:root {
+  --exp-accent: #315f73;
+  --exp-accent-rgb: 49, 95, 115;
+  --exp-hero-border: rgba(var(--exp-accent-rgb), 0.28);
+  --exp-hero-gradient: linear-gradient(
+    135deg,
+    rgba(var(--exp-accent-rgb), 0.09),
+    rgba(100, 116, 139, 0.08)
+  );
+  --exp-ok: #15803d;
+  --exp-miss: #b91c1c;
+  --exp-warn: #b45309;
+}
+
+.exp-hero {
+  padding: 1.4rem 1.6rem 1.2rem;
+  border: 1px solid var(--exp-hero-border);
+  border-radius: 18px;
+  background: var(--exp-hero-gradient);
+}
+
+.exp-hero h1 {
+  margin: 0.1rem 0 0.5rem;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.exp-hero p {
+  margin: 0.3rem 0;
+  max-width: 48rem;
+  line-height: 1.55;
+}
+
+.exp-hero__logo {
+  float: right;
+  height: 52px;
+  margin-left: 1rem;
+  padding: 0;
+  background: transparent;
+}
+
+.exp-hero__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.exp-hero__steps a {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid rgba(var(--exp-accent-rgb), 0.35);
+  border-radius: 999px;
+  color: inherit;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.exp-hero__steps a:hover {
+  background: rgba(var(--exp-accent-rgb), 0.12);
+}
+
+.exp-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  margin-top: 1.6rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid rgba(100, 116, 139, 0.25);
+  scroll-margin-top: 1rem;
+}
+
+.exp-step__num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  background: var(--exp-accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.exp-step__title {
+  margin: 0;
+  font-size: 1.45rem;
+}
+
+.exp-step__lead {
+  margin: 0.2rem 0 0;
+  opacity: 0.75;
+}
+
+.exp-note {
+  box-sizing: border-box;
+  max-width: 52rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid rgba(100, 116, 139, 0.22);
+  border-left: 3px solid var(--note-color, var(--exp-accent));
+  border-radius: 8px;
+  background: rgba(100, 116, 139, 0.06);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.exp-note__label {
+  font-weight: 700;
+  color: var(--note-color, var(--exp-accent));
+}
+
+.exp-note--hint {
+  --note-color: var(--exp-accent);
+  background: rgba(var(--exp-accent-rgb), 0.06);
+}
+
+.exp-note--empty {
+  border-style: dashed;
+  background: transparent;
+  opacity: 0.85;
+}
+
+.exp-note--warn {
+  --note-color: var(--exp-warn);
+  background: rgba(180, 83, 9, 0.08);
+}
+
+.exp-note--danger {
+  --note-color: var(--exp-miss);
+  background: rgba(185, 28, 28, 0.08);
+}
+
+.exp-note--success {
+  --note-color: var(--exp-ok);
+  background: rgba(21, 128, 61, 0.08);
+}
+
+.exp-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+
+.exp-stats--sentences {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 560px) {
+  .exp-stats--sentences {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.exp-stat {
+  padding: 0.6rem 0.8rem 0.65rem;
+  border: 1px solid rgba(100, 116, 139, 0.22);
+  border-radius: 12px;
+  background: rgba(100, 116, 139, 0.05);
+}
+
+.exp-stat__label {
+  overflow: hidden;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+
+.exp-stats--sentences .exp-stat__label {
+  white-space: normal;
+}
+
+.exp-stat__value {
+  margin-top: 0.1rem;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.exp-stat__caption {
+  font-size: 0.76rem;
+  opacity: 0.6;
+}
+
+.exp-stats--sentences .exp-stat__value {
+  font-size: 1.25rem;
+}
+
+.exp-stats--sentences .exp-stat__caption {
+  margin-top: 0.2rem;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  opacity: 0.8;
+}
+
+.exp-model-strip {
+  margin: 0.75rem auto 0;
+  max-width: min(720px, 100%);
+  text-align: center;
+}
+
+.exp-model-strip img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-left: auto;
+  margin-right: auto;
+  border-radius: 8px;
+}
+
+.exp-model-strip--params {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.45rem;
+  max-width: none;
+}
+
+.exp-model-strip--params > div {
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  background: rgba(var(--exp-accent-rgb), 0.07);
+  text-align: center;
+  font-size: 0.88rem;
+}
+
+.exp-table-wrap {
+  overflow-x: auto;
+}
+
+.exp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.exp-table th,
+.exp-table td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid rgba(100, 116, 139, 0.25);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.exp-table th {
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.exp-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.exp-table .meaning {
+  display: block;
+  font-size: 0.82rem;
+  opacity: 0.7;
+  white-space: normal;
+}
+
+.exp-ok {
+  color: var(--exp-ok);
+  font-weight: 700;
+}
+
+.exp-miss {
+  color: var(--exp-miss);
+  font-weight: 700;
+}
+
+.exp-muted {
+  opacity: 0.65;
+}
+
+.exp-subhead {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.exp-figure {
+  max-width: 100%;
+}
+
+.exp-figure img {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 8px;
+}
+
+[role="tablist"] {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+[role="tablist"]::-webkit-scrollbar {
+  display: none;
+}
+
+[role="tab"] {
+  flex: 0 0 auto;
+}

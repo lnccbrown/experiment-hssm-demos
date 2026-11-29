@@ -12,6 +12,20 @@ It is organized as a modular workflow that combines:
 
 From this directory:
 
+**tasks_demo entry** (multi-app server; defaults to PAAT; sidebar switches tasks):
+
+```bash
+uv run python experiments/tasks_demo/server.py
+```
+
+Opens at `http://127.0.0.1:8000/` → **PAAT**. Sidebar mounts:
+
+- `/paat` — Probabilistic Approach-Avoidance Task
+- `/pst` — Probabilistic Selection Task
+- `/coherence` — Motion Coherence (DDM actor)
+
+Optional flags: `--host 0.0.0.0 --port 8000`.
+
 **Prior predictive actor** (Gaussian subject sampling + prior predictive forward model):
 
 ```bash

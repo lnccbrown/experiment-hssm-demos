@@ -1,3 +1,122 @@
+/* Motion-coherence stimulus + iframe task chrome (intro, buttons, end screen). */
+
+#jspsych-target {
+  background: #f1f4f8;
+  color: #0f172a;
+}
+
+#jspsych-target .jspsych-btn {
+  padding: 0.55rem 1.3rem;
+  border: 1px solid #2c5f8a;
+  border-radius: 10px;
+  background: #2c5f8a;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#jspsych-target #jspsych-html-button-response-btngroup {
+  margin-top: 0.9rem;
+}
+
+#jspsych-target .jspsych-btn:hover {
+  border-color: #234c6e;
+  background: #234c6e;
+}
+
+.coherence-panel {
+  box-sizing: border-box;
+  width: min(560px, 92vw);
+  margin: 0 auto;
+  padding: 1.25rem 1.4rem 1.15rem;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  font-family: system-ui, sans-serif;
+  text-align: left;
+}
+
+.coherence-panel h2 {
+  margin: 0 0 0.55rem;
+  font-size: 1.35rem;
+}
+
+.coherence-panel p {
+  margin: 0.35rem 0;
+  line-height: 1.5;
+}
+
+.coherence-panel kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0.1em 0.35em;
+  border: 1px solid #cbd5e1;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #f8fafc;
+  font-family: inherit;
+}
+
+.coherence-muted {
+  color: #64748b;
+  font-size: 0.88rem;
+}
+
+.coherence-results-stage {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 1rem;
+  font-family: system-ui, sans-serif;
+}
+
+.coherence-results {
+  width: min(720px, 96vw);
+}
+
+.coherence-results-charts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.85rem;
+  margin: 0.85rem 0 0.4rem;
+}
+
+#demo-chart-acc,
+#demo-chart-rt {
+  display: inline-block;
+}
+
+.coherence-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: min(420px, 86vw);
+  min-height: 120px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+  border-radius: 18px;
+  font-size: 2rem;
+  font-weight: 700;
+  text-align: center;
+  font-family: system-ui, sans-serif;
+}
+
+.coherence-feedback--win {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.coherence-feedback--loss {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
 .motion-coherence-stimulus {
   display: flex;
   justify-content: center;
@@ -9,6 +128,8 @@
   background: #fff;
   flex-shrink: 0;
   display: block;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
 }
 
 .motion-coherence-preview {

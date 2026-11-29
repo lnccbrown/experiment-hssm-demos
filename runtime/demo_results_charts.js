@@ -1,7 +1,7 @@
-/** In-iframe Vega-Lite charts aligned with marimo Altair plots (accuracy & mean RT). */
+/** In-iframe Vega-Lite end screen for motion-coherence (Session complete + charts). */
 window.JsPsychDemoCharts = (() => {
-  const CHART_W = 260;
-  const CHART_H = 220;
+  const CHART_W = 240;
+  const CHART_H = 190;
 
   function summarizeRows(rows) {
     const bins = {};
@@ -42,24 +42,24 @@ window.JsPsychDemoCharts = (() => {
       height: CHART_H,
       title: "Accuracy by coherence",
       data: { values },
-      mark: "bar",
+      mark: { type: "bar", cornerRadiusEnd: 4 },
       encoding: {
         x: {
           field: "stim_level",
           type: "quantitative",
-          title: "Coherence (proportion)",
+          title: "Coherence",
         },
         y: {
           field: "acc",
           type: "quantitative",
-          title: "Accuracy (proportion)",
+          title: "Accuracy",
           scale: { domain: [0, 1] },
         },
+        color: { value: "#2c5f8a" },
         tooltip: [
-          { field: "stim_level", type: "quantitative", title: "Coherence (proportion)" },
-          { field: "acc", type: "quantitative", title: "Accuracy (proportion)" },
-          { field: "n", type: "quantitative", title: "Trials (count)" },
-          { field: "rt_mean", type: "quantitative", title: "Mean RT (s)" },
+          { field: "stim_level", type: "quantitative", title: "Coherence" },
+          { field: "acc", type: "quantitative", title: "Accuracy", format: ".0%" },
+          { field: "n", type: "quantitative", title: "Trials" },
         ],
       },
     };
@@ -72,19 +72,20 @@ window.JsPsychDemoCharts = (() => {
       height: CHART_H,
       title: "Mean RT by coherence",
       data: { values },
-      mark: "bar",
+      mark: { type: "bar", cornerRadiusEnd: 4 },
       encoding: {
         x: {
           field: "stim_level",
           type: "quantitative",
-          title: "Coherence (proportion)",
+          title: "Coherence",
         },
         y: { field: "rt_mean", type: "quantitative", title: "Mean RT (s)" },
+        color: { value: "#475569" },
         tooltip: [
-          { field: "stim_level", type: "quantitative", title: "Coherence (proportion)" },
-          { field: "rt_mean", type: "quantitative", title: "Mean RT (s)" },
-          { field: "rt_med", type: "quantitative", title: "Median RT (s)" },
-          { field: "n", type: "quantitative", title: "Trials (count)" },
+          { field: "stim_level", type: "quantitative", title: "Coherence" },
+          { field: "rt_mean", type: "quantitative", title: "Mean RT (s)", format: ".2f" },
+          { field: "rt_med", type: "quantitative", title: "Median RT (s)", format: ".2f" },
+          { field: "n", type: "quantitative", title: "Trials" },
         ],
       },
     };
@@ -93,18 +94,24 @@ window.JsPsychDemoCharts = (() => {
   function renderPanelHtml(rows) {
     const trials = rows.filter((r) => r && r.stim_level !== undefined);
     if (!trials.length) {
-      return '<div class="demo-results-empty">No trials to summarize.</div>';
+      return (
+        '<div class="coherence-results-stage"><div class="coherence-panel">' +
+        "<h2>Session complete</h2>" +
+        '<p class="coherence-muted">No motion trials to summarize.</p>' +
+        "</div></div>"
+      );
     }
-    const correct = trials.filter((r) => r.correct).length;
     return (
-      '<div class="demo-results-panel">' +
-      `<div class="demo-results-heading">Demo complete — ${correct} / ${trials.length} correct</div>` +
-      '<div class="demo-results-charts">' +
+      '<div class="coherence-results-stage"><div class="coherence-panel coherence-results">' +
+      "<h2>Session complete</h2>" +
+      "<p>Your accuracy and response times by coherence:</p>" +
+      '<div class="coherence-results-charts">' +
       '<div id="demo-chart-acc"></div>' +
       '<div id="demo-chart-rt"></div>' +
       "</div>" +
-      '<p class="demo-results-restart">Click <strong>Restart demo</strong> below this window to run the experiment again.</p>' +
-      "</div>"
+      '<p class="coherence-muted">Scroll down to explore these choices in the notebook, or click ' +
+      "<strong>New session</strong> above the window to run again.</p>" +
+      "</div></div>"
     );
   }
 
