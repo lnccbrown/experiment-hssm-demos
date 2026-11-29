@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import base64
+import dataclasses
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -21,6 +22,14 @@ _RUNTIME_DIR = Path(__file__).resolve().parent
 
 _PROJECT_ROOT = _RUNTIME_DIR.parent
 
+_JSDELIVR_PRECONNECT_TAG = '<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />'
+
+_VEGA_SCRIPT_URLS = (
+    "https://cdn.jsdelivr.net/npm/vega@5",
+    "https://cdn.jsdelivr.net/npm/vega-lite@5",
+    "https://cdn.jsdelivr.net/npm/vega-embed@6",
+)
+
 
 @dataclass(frozen=True)
 class RunnerConfig:
@@ -32,11 +41,24 @@ class RunnerConfig:
     extra_scripts: tuple[str, ...] = ()  # runtime/ or renderers/ paths
     extra_styles: tuple[str, ...] = ()  # runtime/ or renderers/ paths
     input_arrow_keys: bool = False
+    focus_guard: bool = False  # dim + pause while the iframe cannot receive key presses
     results_message_type: str = "jspsych-results"
+    results_session_id: str | None = None  # nonce used to bind results to one iframe run
     show_results_charts: bool = False
     results_task_filter: str | None = None
+    results_view: str = "JsPsychDemoCharts"  # global JS object whose mount(rows) draws the end screen
+    load_vega: bool = True  # Vega-Lite scripts for chart-based results views
     revive_keys: tuple[str, ...] = field(
-        default_factory=lambda: ("on_finish", "on_start", "on_load", "stimulus")
+        default_factory=lambda: (
+            "on_finish",
+            "on_start",
+            "on_load",
+            "stimulus",
+            "conditional_function",
+            "loop_function",
+            "on_timeline_start",
+            "on_timeline_finish",
+        )
     )
 
 
@@ -82,15 +104,29 @@ def _plugin_script_tags(plugins: tuple[str, ...]) -> str:
         url = JSPSYCH_PLUGIN_CDN.get(name)
         if url is None:
             raise ValueError(f"Unknown jsPsych plugin: {name}")
-        lines.append(f'  <script src="{url}"></script>')
+        lines.append(f'  <script defer crossorigin="anonymous" src="{url}"></script>')
     return "\n".join(lines)
 
 
 def _vega_script_tags() -> str:
-    return (
-        '  <script src="https://cdn.jsdelivr.net/npm/vega@5"></script>\n'
-        '  <script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>\n'
-        '  <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>'
+    return "\n".join(
+        f'  <script defer crossorigin="anonymous" src="{url}"></script>'
+        for url in _VEGA_SCRIPT_URLS
+    )
+
+
+def _script_preload_tags(config: RunnerConfig) -> str:
+    urls = [JSPSYCH_CORE_JS]
+    for name in config.plugins:
+        url = JSPSYCH_PLUGIN_CDN.get(name)
+        if url is None:
+            raise ValueError(f"Unknown jsPsych plugin: {name}")
+        urls.append(url)
+    if config.show_results_charts and config.load_vega:
+        urls.extend(_VEGA_SCRIPT_URLS)
+    return "\n".join(
+        f'  <link rel="preload" as="script" crossorigin="anonymous" href="{url}" />'
+        for url in urls
     )
 
 
@@ -119,27 +155,20 @@ def build_jspsych_runner_html(
     """Build a standalone jsPsych HTML runner page from template assets."""
     cfg = config or RunnerConfig()
     if title is not None:
-        cfg = RunnerConfig(
-            title=title,
-            display_element=cfg.display_element,
-            plugins=cfg.plugins,
-            extra_scripts=cfg.extra_scripts,
-            extra_styles=cfg.extra_styles,
-            input_arrow_keys=cfg.input_arrow_keys,
-            results_message_type=cfg.results_message_type,
-            show_results_charts=cfg.show_results_charts,
-            results_task_filter=cfg.results_task_filter,
-            revive_keys=cfg.revive_keys,
-        )
+        cfg = dataclasses.replace(cfg, title=title)
 
     timeline_b64 = _encode_json_b64(timeline)
     config_payload = {
         "display_element": cfg.display_element,
         "plugins": list(cfg.plugins),
         "input_arrow_keys": cfg.input_arrow_keys,
+        "focus_guard": cfg.focus_guard,
         "results_message_type": cfg.results_message_type,
+        "results_session_id": cfg.results_session_id,
         "show_results_charts": cfg.show_results_charts,
         "results_task_filter": cfg.results_task_filter,
+        "results_view": cfg.results_view,
+        "revive_keys": list(cfg.revive_keys),
     }
     config_b64 = _encode_json_b64(config_payload)
     title_safe = cfg.title.replace("<", "&lt;").replace(">", "&gt;")
@@ -149,15 +178,20 @@ def build_jspsych_runner_html(
         .replace("__RUNNER_CONFIG_B64__", config_b64)
         .replace("__TIMELINE_B64__", timeline_b64)
     )
+    template = _runner_template().replace(
+        _JSDELIVR_PRECONNECT_TAG,
+        f"{_JSDELIVR_PRECONNECT_TAG}\n{_script_preload_tags(cfg)}",
+        1,
+    )
 
     return (
-        _runner_template()
+        template
         .replace("__TITLE_SAFE__", title_safe)
         .replace("__JSPSYCH_CORE_CSS__", JSPSYCH_CORE_CSS)
         .replace("__JSPSYCH_CORE_JS__", JSPSYCH_CORE_JS)
         .replace(
             "__VEGA_SCRIPT_TAGS__",
-            _vega_script_tags() if cfg.show_results_charts else "",
+            _vega_script_tags() if cfg.show_results_charts and cfg.load_vega else "",
         )
         .replace("__PLUGIN_SCRIPT_TAGS__", _plugin_script_tags(cfg.plugins))
         .replace("__RUNNER_CSS__", _runner_css())
