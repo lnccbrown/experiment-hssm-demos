@@ -21,8 +21,8 @@ flowchart TB
   subgraph UI["experiments/coherence_demo/coherence_demo.py (marimo)"]
     sliders["Coherence sliders, dot lifetime,\ntrials / participants"]
     simCtrl["Actor settings\nσ₀, σ scale, lapse, NDT, RT params"]
-    runSim["Run simulation"]
-    runFit["Run HSSM fit"]
+    runSim["Simulate participants"]
+    runFit["Fit the model"]
   end
 
   makeTrials["make_motion_coherence_trials()\n→ FactorTrialGenerator blocks"]
@@ -36,9 +36,9 @@ flowchart TB
   end
 
   subgraph Analysis["Analysis"]
-    df["pandas DataFrame\nsubj, stim_level, choice_index,\nresponse, rt, correct"]
+    df["pandas DataFrame\nsubj, stim_level, choice_index,\nresponse, rt, correct, correct_index, signed_coherence"]
     summarize["summarize_behavior(df)\naccuracy / RT tables + Altair plots"]
-    hssm["fit_hssm_model(df)\nDDM with v ~ stim_level"]
+    hssm["fit_hssm_model(df)\nDDM with v ~ 1 + signed_coherence"]
     posterior["summarize_posterior(idata)\n+ HSSM model cartoon"]
   end
 
@@ -56,7 +56,7 @@ flowchart TB
   hssm --> posterior
 ```
 
-After **Run simulation**, marimo builds `df` and renders `summarize_behavior` plots. **Run HSSM fit** is a separate control that calls `fit_hssm_model` then `summarize_posterior` (and the model cartoon).
+After **Simulate participants**, marimo builds `df` and renders `summarize_behavior` plots. **Fit the model** is a separate control that calls `fit_hssm_model` then `summarize_posterior` (and the model cartoon).
 
 The **Actor** node is a black box in this view. The diagram below is the same stage opened up: simulated path implements the box in Python (`actors/prior_predictive_actor.py`); the participant path replaces it with browser presentation plus human input.
 
@@ -313,7 +313,7 @@ Role:
 
 ### jsPsych → marimo (Python) participant data export
 
-Browsers cannot write project files on the server. Participant trials leave the jsPsych iframe via **`window.parent.postMessage`**, are captured in marimo with **`mo.ui.anywidget`**, and are normalized in Python to the same `DataFrame` columns as simulation (`subj`, `stim_level`, `choice_index`, `response`, `rt`, `correct`).
+Browsers cannot write project files on the server. Participant trials leave the jsPsych iframe via **`window.parent.postMessage`**, are captured in marimo with **`mo.ui.anywidget`**, and are normalized in Python to the same `DataFrame` columns as simulation (`subj`, `stim_level`, `choice_index`, `response`, `rt`, `correct`, `correct_index`, `signed_coherence`).
 
 #### End-to-end flow
 
@@ -554,7 +554,9 @@ Trial-level fields currently used by the pipeline:
 Modeled dataset fields:
 
 - `subj`
-- `stim_level`
+- `stim_level` (unsigned coherence)
+- `correct_index` (0 for a left target, 1 for a right target)
+- `signed_coherence` (negative for a left target, positive for a right target, zero for either direction at zero coherence)
 - `choice_index`
 - `response`
 - `rt`
