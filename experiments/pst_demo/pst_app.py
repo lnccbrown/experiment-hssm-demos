@@ -720,7 +720,9 @@ def _(mo):
 
 
 @app.cell
-def _(fit_model, fit_settings, fit_source, get_sim, human_df, mo, run_fit, step_header):
+def _(
+    fit_model, fit_settings, fit_source, get_sim, human_df, mo, pa, run_fit, step_header
+):
     from experiments.notebook_ui import fit_source_note
 
     _sim = get_sim()
@@ -729,6 +731,8 @@ def _(fit_model, fit_settings, fit_source, get_sim, human_df, mo, run_fit, step_
         if fit_source.value == "Your session"
         else (None if _sim is None else _sim["df"])
     )
+    _count = 0 if _data is None else len(_data)
+    _usable = len(pa.fit_rows(_data)) if _count else 0
     mo.vstack(
         [
             step_header(
@@ -739,7 +743,7 @@ def _(fit_model, fit_settings, fit_source, get_sim, human_df, mo, run_fit, step_
             mo.hstack(
                 [fit_source, fit_model], justify="start", align="end", gap=2, wrap=True
             ),
-            fit_source_note(fit_source.value, 0 if _data is None else len(_data)),
+            fit_source_note(fit_source.value, _count, usable=_usable),
             mo.accordion(
                 {"Sampler settings": fit_settings.hstack(justify="start", gap=1)}
             ),

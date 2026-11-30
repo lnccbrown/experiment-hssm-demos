@@ -92,7 +92,7 @@ def render_pst_check(
         parts.append(
             note(
                 " ".join(diag["issues"])
-                + " Check the sampler before interpreting predictions or recovery.",
+                + " Use four chains and try more warm-up and posterior draws in Sampler settings, then refit.",
                 kind="danger",
                 label="Sampler checks need attention.",
             )

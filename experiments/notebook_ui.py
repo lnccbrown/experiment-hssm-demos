@@ -33,16 +33,15 @@ def trial_flow(steps: Iterable[tuple[str, str, str]]) -> mo.Html:
     return mo.Html(f'<ol class="exp-trial" aria-label="One example trial">{cards}</ol>')
 
 
-def fit_source_note(source: str, count: int) -> mo.Html:
+def fit_source_note(source: str, count: int, *, usable: int | None = None) -> mo.Html:
     if count:
+        fitted = count if usable is None else usable
         return mo.md(
-            f"**{source}** has {count:,} recorded trials available for fitting."
+            f"**{source}** · {fitted:,} usable choices from {count:,} recorded trials."
         )
     action = (
         "[Play a session](#play)"
         if source == "Your session"
         else "[Simulate participants](#simulate)"
     )
-    return mo.md(
-        f"**{source}** has no trials yet. {action} or select the other source."
-    )
+    return mo.md(f"**{source}** · no trials yet. {action} or select the other source.")
