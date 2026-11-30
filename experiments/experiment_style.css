@@ -334,7 +334,10 @@
   font-size: 1.2rem;
 }
 .exp-trial .paat-example { margin: 0; }
-.exp-trial .paat-option { width: auto; padding: 0.3rem; border: 0; box-shadow: none; }
+.exp-trial__options { display: flex; flex-direction: column; gap: 0.4rem; }
+.exp-trial .paat-example .paat-option { width: auto; padding: 0; border: 0; box-shadow: none; background: transparent; }
+.exp-trial__options .paat-option__side { margin: 0; text-align: center; }
+.exp-trial__options .paat-option__wheels { gap: 0.45rem; }
 .exp-trial .paat-wheel { width: 2.8rem; }
 .exp-trial .paat-wheel__label { font-size: 0.68rem; }
 .exp-trial .pst-example .pst-card { width: 2.8rem; height: 2.8rem; }

@@ -62,6 +62,54 @@ def summarize_posterior(idata: DataTree) -> pd.DataFrame:
     return az.summary(idata, round_to=3).rename_axis("Parameter").reset_index()
 
 
+def motion_predictive_summary(
+    data: pd.DataFrame, predictions: DataTree
+) -> pd.DataFrame:
+    """Compare observations with per-replication accuracy and mean RT at each strength."""
+    frame = prepare_motion_data(data)
+    joint = predictions.posterior_predictive["rt,response"].transpose(
+        "chain", "draw", "__obs__", "rt,response_dim"
+    )
+    if joint.sizes["__obs__"] != len(frame) or joint.sizes["rt,response_dim"] != 2:
+        raise ValueError(
+            "Posterior predictions must include RT and choice for each fitted trial."
+        )
+    rt, choice = np.moveaxis(joint.values, -1, 0)
+    valid = (rt > 0) & np.isfinite(rt) & np.isin(choice, [-1, 1])
+    target = 2 * frame["correct_index"].to_numpy() - 1
+    records = []
+    for level, positions in frame.groupby("stim_level").indices.items():
+        observed = frame.iloc[positions]
+        mask = valid[..., positions]
+        for measure, actual, replicated in (
+            (
+                "accuracy",
+                observed.correct.mean(),
+                choice[..., positions] == target[positions],
+            ),
+            ("rt", observed.rt.mean(), rt[..., positions]),
+        ):
+            count = mask.sum(axis=-1)
+            total = np.where(mask, replicated, 0).sum(axis=-1)
+            samples = total[count > 0] / count[count > 0]
+            if not samples.size:
+                raise ValueError(
+                    f"No valid predictive responses at coherence {level:g}."
+                )
+            low, high = np.quantile(samples, [0.05, 0.95])
+            records.append(
+                {
+                    "stim_level": level,
+                    "measure": measure,
+                    "observed": actual,
+                    "predicted": samples.mean(),
+                    "low": low,
+                    "high": high,
+                }
+            )
+    return pd.DataFrame(records)
+
+
 def summarize_drift_posterior(
     idata,
     stim_levels: list[float] | np.ndarray,
@@ -135,9 +183,7 @@ def summarize_drift_posterior_hssm_api(
     v_samples = pred_idata.posterior["v"].values
     # Expected shape is (chain, draw, observation); flatten first two dims.
     if v_samples.ndim != 3:
-        raise ValueError(
-            f"Unexpected drift sample shape for {v_name}: {v_samples.shape}"
-        )
+        raise ValueError(f"Unexpected drift sample shape for v: {v_samples.shape}")
     draws_by_obs = v_samples.reshape(-1, v_samples.shape[-1])
 
     alpha = 1.0 - float(prob)

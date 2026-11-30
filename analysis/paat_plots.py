@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pandas as pd
+
+if TYPE_CHECKING:
+    from hssm import HSSM
+    from matplotlib.figure import Figure
+    from xarray import DataTree
 
 TRIAL_TYPES = ["Incongruent", "Congruent"]
 TRIAL_COLORS = ["#c2410c", "#0f766e"]
@@ -23,7 +30,9 @@ def _display_data(frame: pd.DataFrame) -> pd.DataFrame:
     if "congruency" in data.columns:
         data["trial_type"] = data["congruency"].astype(str).str.capitalize()
     if "response" in data.columns:
-        data["choice"] = data["response"].map({-1: "Safe", 1: "Risky"}).fillna("No response")
+        data["choice"] = (
+            data["response"].map({-1: "Safe", 1: "Risky"}).fillna("No response")
+        )
     return data
 
 
@@ -75,7 +84,9 @@ def _empty_chart(title: str):
         alt.Chart(pd.DataFrame({"message": ["No answered trials yet"]}))
         .mark_text(color="#64748b", fontSize=13)
         .encode(text="message:N")
-        .properties(width="container", height=145, title=title, autosize=RESPONSIVE_AUTOSIZE)
+        .properties(
+            width="container", height=145, title=title, autosize=RESPONSIVE_AUTOSIZE
+        )
     )
     return _style(chart)
 
@@ -104,35 +115,45 @@ def condition_chart(summary: pd.DataFrame):
     data = _display_data(summary)
     sources = list(dict.fromkeys(data["source"].astype(str)))
     common = {
-        "y": alt.Y("trial_type:N", title=None, sort=TRIAL_TYPES, axis=alt.Axis(labelPadding=8)),
+        "y": alt.Y(
+            "trial_type:N", title=None, sort=TRIAL_TYPES, axis=alt.Axis(labelPadding=8)
+        ),
         "color": _trial_color(alt, legend=None),
         **_source_encodings(alt, data),
     }
-    bars = alt.Chart(data).mark_bar(cornerRadiusEnd=6, size=22).encode(
-        x=alt.X(
-            "p_risky:Q",
-            title="Proportion choosing the risky option",
-            scale=alt.Scale(domain=[0, 1.05]),
-            axis=alt.Axis(format="%", values=[0, 0.25, 0.5, 0.75, 1.0]),
-        ),
-        tooltip=[
-            alt.Tooltip("source:N", title="Data"),
-            alt.Tooltip("trial_type:N", title="Trial type"),
-            alt.Tooltip("p_risky:Q", title="Risky choices", format=".1%"),
-            alt.Tooltip("n:Q", title="Trials"),
-        ],
-        **common,
+    bars = (
+        alt.Chart(data)
+        .mark_bar(cornerRadiusEnd=6, size=22)
+        .encode(
+            x=alt.X(
+                "p_risky:Q",
+                title="Proportion choosing the risky option",
+                scale=alt.Scale(domain=[0, 1.05]),
+                axis=alt.Axis(format="%", values=[0, 0.25, 0.5, 0.75, 1.0]),
+            ),
+            tooltip=[
+                alt.Tooltip("source:N", title="Data"),
+                alt.Tooltip("trial_type:N", title="Trial type"),
+                alt.Tooltip("p_risky:Q", title="Risky choices", format=".1%"),
+                alt.Tooltip("n:Q", title="Trials"),
+            ],
+            **common,
+        )
     )
-    labels = alt.Chart(data).mark_text(
-        align="left",
-        baseline="middle",
-        dx=6,
-        color="#334155",
-        fontSize=12,
-    ).encode(
-        x=alt.X("p_risky:Q"),
-        text=alt.Text("p_risky:Q", format=".0%"),
-        **{key: value for key, value in common.items() if key != "opacity"},
+    labels = (
+        alt.Chart(data)
+        .mark_text(
+            align="left",
+            baseline="middle",
+            dx=6,
+            color="#334155",
+            fontSize=12,
+        )
+        .encode(
+            x=alt.X("p_risky:Q"),
+            text=alt.Text("p_risky:Q", format=".0%"),
+            **{key: value for key, value in common.items() if key != "opacity"},
+        )
     )
     midpoint = (
         alt.Chart(pd.DataFrame({"midpoint": [0.5]}))
@@ -142,7 +163,9 @@ def condition_chart(summary: pd.DataFrame):
     chart = (midpoint + bars + labels).properties(
         width="container",
         height=max(145, 54 * len(sources)),
-        title=alt.TitleParams("Risky choice rate", subtitle="The dashed line marks no choice preference"),
+        title=alt.TitleParams(
+            "Risky choice rate", subtitle="The dashed line marks no choice preference"
+        ),
         autosize=RESPONSIVE_AUTOSIZE,
     )
     return _style(chart)
@@ -232,35 +255,45 @@ def rt_chart(summary: pd.DataFrame):
     data = _display_data(summary)
     sources = list(dict.fromkeys(data["source"].astype(str)))
     common = {
-        "y": alt.Y("trial_type:N", title=None, sort=TRIAL_TYPES, axis=alt.Axis(labelPadding=8)),
+        "y": alt.Y(
+            "trial_type:N", title=None, sort=TRIAL_TYPES, axis=alt.Axis(labelPadding=8)
+        ),
         "color": _trial_color(alt, legend=None),
         **_source_encodings(alt, data),
     }
-    bars = alt.Chart(data).mark_bar(cornerRadiusEnd=6, size=22).encode(
-        x=alt.X(
-            "rt_median:Q",
-            title="Median response time (seconds)",
-            scale=alt.Scale(zero=True, nice=True),
-            axis=alt.Axis(format=".1f", tickCount=8),
-        ),
-        tooltip=[
-            alt.Tooltip("source:N", title="Data"),
-            alt.Tooltip("trial_type:N", title="Trial type"),
-            alt.Tooltip("rt_median:Q", title="Median RT", format=".2f"),
-            alt.Tooltip("n:Q", title="Trials"),
-        ],
-        **common,
+    bars = (
+        alt.Chart(data)
+        .mark_bar(cornerRadiusEnd=6, size=22)
+        .encode(
+            x=alt.X(
+                "rt_median:Q",
+                title="Median response time (seconds)",
+                scale=alt.Scale(zero=True, nice=True),
+                axis=alt.Axis(format=".1f", tickCount=8),
+            ),
+            tooltip=[
+                alt.Tooltip("source:N", title="Data"),
+                alt.Tooltip("trial_type:N", title="Trial type"),
+                alt.Tooltip("rt_median:Q", title="Median RT", format=".2f"),
+                alt.Tooltip("n:Q", title="Trials"),
+            ],
+            **common,
+        )
     )
-    labels = alt.Chart(data).mark_text(
-        align="left",
-        baseline="middle",
-        dx=6,
-        color="#334155",
-        fontSize=12,
-    ).encode(
-        x=alt.X("rt_median:Q"),
-        text=alt.Text("rt_median:Q", format=".2f"),
-        **{key: value for key, value in common.items() if key != "opacity"},
+    labels = (
+        alt.Chart(data)
+        .mark_text(
+            align="left",
+            baseline="middle",
+            dx=6,
+            color="#334155",
+            fontSize=12,
+        )
+        .encode(
+            x=alt.X("rt_median:Q"),
+            text=alt.Text("rt_median:Q", format=".2f"),
+            **{key: value for key, value in common.items() if key != "opacity"},
+        )
     )
     chart = (bars + labels).properties(
         width="container",
@@ -290,19 +323,25 @@ def signed_rt_chart(rows: pd.DataFrame):
             scale=alt.Scale(domain=[-limit, limit]),
             axis=alt.Axis(format=".1f", tickCount=9),
         ),
-        "y": alt.Y("trial_type:N", title=None, sort=TRIAL_TYPES, axis=alt.Axis(labelPadding=8)),
+        "y": alt.Y(
+            "trial_type:N", title=None, sort=TRIAL_TYPES, axis=alt.Axis(labelPadding=8)
+        ),
         "color": _trial_color(alt, legend=None),
     }
     if len(sources) > 1:
         common.update(_source_encodings(alt, data))
-    ticks = alt.Chart(data).mark_tick(thickness=2, size=34, opacity=0.48).encode(
-        tooltip=[
-            alt.Tooltip("source:N", title="Data"),
-            alt.Tooltip("trial_type:N", title="Trial type"),
-            alt.Tooltip("choice:N", title="Choice"),
-            alt.Tooltip("rt:Q", title="RT", format=".2f"),
-        ],
-        **common,
+    ticks = (
+        alt.Chart(data)
+        .mark_tick(thickness=2, size=34, opacity=0.48)
+        .encode(
+            tooltip=[
+                alt.Tooltip("source:N", title="Data"),
+                alt.Tooltip("trial_type:N", title="Trial type"),
+                alt.Tooltip("choice:N", title="Choice"),
+                alt.Tooltip("rt:Q", title="RT", format=".2f"),
+            ],
+            **common,
+        )
     )
     medians = data.groupby(["source", "trial_type", "congruency"], as_index=False)[
         "signed_rt"
@@ -312,7 +351,9 @@ def signed_rt_chart(rows: pd.DataFrame):
     }
     median_points = (
         alt.Chart(medians)
-        .mark_point(filled=True, shape="diamond", size=115, stroke="white", strokeWidth=1.2)
+        .mark_point(
+            filled=True, shape="diamond", size=115, stroke="white", strokeWidth=1.2
+        )
         .encode(
             x=alt.X("signed_rt:Q"),
             tooltip=[alt.Tooltip("signed_rt:Q", title="Median", format=".2f")],
@@ -364,7 +405,9 @@ def drift_surface_chart(grid: pd.DataFrame):
             tooltip=[
                 alt.Tooltip("trial_type:N", title="Trial type"),
                 alt.Tooltip("rel_reward_z:Q", title="Reward evidence", format=".2f"),
-                alt.Tooltip("rel_aversive_z:Q", title="Aversive evidence", format=".2f"),
+                alt.Tooltip(
+                    "rel_aversive_z:Q", title="Aversive evidence", format=".2f"
+                ),
                 alt.Tooltip("mean(v):Q", title="Drift", format=".2f"),
                 alt.Tooltip("sum(design_rows):Q", title="Design rows"),
             ],
@@ -397,3 +440,26 @@ def drift_surface_chart(grid: pd.DataFrame):
         .resolve_scale(color="shared")
     )
     return _style(chart)
+
+
+def fitted_choice_time_figure(model: HSSM, predictions: DataTree) -> Figure:
+    """Facet HSSM's signed response-time check by the meaning of each trial type."""
+    grid = model.plot_predictive(
+        dt=predictions,
+        col="congruency_code",
+        title=None,
+        uncertainty="band",
+        colors={"observed": "#1799d1", "predicted": "#ae043e"},
+        xlabel="Response time (s)",
+    )
+    labels = {
+        0: "Reward and safety favor\ndifferent options",
+        1: "Reward and safety favor\nthe same option",
+    }
+    for value, ax in zip(grid.col_names, grid.axes.flat, strict=True):
+        ax.set_title(labels[int(value)], fontsize=10)
+        ax.axvline(0, color="#8a959d", linewidth=0.7)
+        ax.set_xlabel("Safe (−)   ←   Time (s)   →   Risky (+)", fontsize=9)
+    grid.figure.set_size_inches(8.1, 3.3)
+    grid.figure.subplots_adjust(top=0.80, bottom=0.23, right=0.79, wspace=0.14)
+    return grid.figure

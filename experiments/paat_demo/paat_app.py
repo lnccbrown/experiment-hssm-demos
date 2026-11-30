@@ -1,3 +1,5 @@
+# marimo displays the final expression in each generated cell.
+# ruff: noqa: B018, PLR1711
 import marimo
 
 __generated_with = "0.21.1"
@@ -125,11 +127,17 @@ def _(mo):
                     if row.covered is None or row.covered != row.covered:
                         mark = '<span class="exp-muted">not assessed</span>'
                     else:
-                        mark = '<span class="exp-ok">✓</span>' if bool(row.covered) else '<span class="exp-miss">✕</span>'
+                        mark = (
+                            '<span class="exp-ok">✓</span>'
+                            if bool(row.covered)
+                            else '<span class="exp-miss">✕</span>'
+                        )
                     recovery = f'<td class="num">{row.true:.3f} {mark}</td>'
                 else:
                     recovery = '<td class="num">—</td>'
-            support_mark = "" if bool(row.interpretation_supported) else " · do not interpret"
+            support_mark = (
+                "" if bool(row.interpretation_supported) else " · do not interpret"
+            )
             rows.append(
                 f"<tr><td>{row.parameter}{support_mark}<br><code>{row.symbol}</code></td>"
                 f'<td class="num">{row.estimate:.3f}</td>'
@@ -140,7 +148,7 @@ def _(mo):
             )
         return mo.Html(
             f'<div class="exp-table-wrap"><table class="exp-table"><thead><tr>{head}</tr></thead>'
-            f'<tbody>{"".join(rows)}</tbody></table></div>'
+            f"<tbody>{''.join(rows)}</tbody></table></div>"
         )
 
     def matplotlib_image(plot_object):
@@ -158,7 +166,9 @@ def _(mo):
         figure.savefig(buffer, format="png", dpi=145, bbox_inches="tight")
         plt.close(figure)
         encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
-        return mo.Html(f'<div class="exp-figure"><img src="data:image/png;base64,{encoded}" /></div>')
+        return mo.Html(
+            f'<div class="exp-figure"><img src="data:image/png;base64,{encoded}" /></div>'
+        )
 
     return matplotlib_image, note, step_header, table_html, tiles
 
@@ -172,9 +182,8 @@ def _(mo):
 
 @app.cell
 def _(mo, project_root):
-    from experiments.tasks_demo.task_switcher import TASK_PAAT, sidebar_task_header
-
     from experiments.notebook_ui import SECTIONS
+    from experiments.tasks_demo.task_switcher import TASK_PAAT, sidebar_task_header
 
     mo.sidebar(
         [
@@ -184,7 +193,9 @@ def _(mo, project_root):
                 orientation="vertical",
             ),
         ],
-        footer=mo.md("<small>Task: Cheng et al. (2026)<br>Simulation: ssm-simulators<br>Inference: HSSM</small>"),
+        footer=mo.md(
+            "<small>Task: Cheng et al. (2026)<br>Simulation: ssm-simulators<br>Inference: HSSM</small>"
+        ),
     )
     return
 
@@ -193,8 +204,11 @@ def _(mo, project_root):
 def _(mo, paat_css, project_root):
     import base64 as _base64
 
-    _logo = _base64.b64encode((project_root / "assets" / "logo" / "mobius_transparent.png").read_bytes()).decode("ascii")
+    _logo = _base64.b64encode(
+        (project_root / "assets" / "logo" / "mobius_transparent.png").read_bytes()
+    ).decode("ascii")
     from experiments.notebook_ui import START_LINKS
+
     mo.vstack(
         [
             mo.Html(f"<style>{paat_css()}</style>"),
@@ -202,23 +216,15 @@ def _(mo, paat_css, project_root):
                 '<div class="exp-hero">'
                 f'<img class="exp-hero__logo" alt="HSSM" src="data:image/png;base64,{_logo}" />'
                 "<h1>Probabilistic Approach-Avoidance Task</h1>"
-                "<p>Choose between uncertain reward and aversive outcomes, then follow the same data through "
-                "<strong>ssm-simulators</strong> and the built-in HSSM <code>angle</code> model.</p>"
-                f'{START_LINKS}</div>'
-            ),
-            mo.Html(
-                '<div class="exp-model-strip exp-model-strip--params">'
-                "<div>Probabilities<br><strong>PAAT trials</strong></div>"
-                "<div>Trial-wise drift<br><strong>regression</strong></div>"
-                "<div>Collapsing bounds<br><strong>ssm-simulators</strong></div>"
-                "<div>Bayesian inference<br><strong>HSSM</strong></div>"
-                "</div>"
+                "<p>Choose between two options that offer different chances of reward and an unpleasant outcome. "
+                "Play a session or simulate participants, then use their choices and response times to study how people weigh reward against risk.</p>"
+                f"{START_LINKS}</div>"
             ),
             mo.accordion(
                 {
                     "What is being modeled?": mo.md(
                         """
-    The **risky** option is the one with the higher aversive-outcome probability. Positive drift points
+    The **risky** option is the one with the higher aversive-outcome probability. Drift is the rate at which evidence accumulates toward a choice. Positive drift points
     toward that option; negative drift points toward the safer option. Relative reward, relative aversive
     probability, and motivational congruency jointly determine drift. The decision threshold collapses
     linearly through time (`theta`), exactly the built-in HSSM/ssm-simulators `angle` model.
@@ -240,29 +246,66 @@ def _(mo, paat_css, project_root):
 def _(mo, step_header):
     wheel_example = mo.ui.radio(
         ["Reward and safety agree", "Reward and safety conflict"],
-        value="Reward and safety conflict", inline=True, label="Worked example",
+        value="Reward and safety conflict",
+        inline=True,
+        label="Worked example",
     )
-    mo.vstack([
-        step_header("Play", "Which option would you choose for a chance of reward?", "play"),
-        mo.md("Each option has two wheels. **Risky** means the option with the higher chance of an unpleasant outcome. The game records your choice and response time."),
-        wheel_example,
-    ])
+    mo.vstack(
+        [
+            step_header(
+                "Play", "Which option would you choose for a chance of reward?", "play"
+            ),
+            mo.md(
+                "Each option has two wheels. **Risky** means the option with the higher chance of an unpleasant outcome. The game records your choice and response time."
+            ),
+            wheel_example,
+        ]
+    )
     return (wheel_example,)
 
 
 @app.cell
 def _(wheel_example):
     from experiments.notebook_ui import trial_flow
-    from renderers.paat_wheels import example_option_html
+    from renderers.paat_wheels import example_option_html, wheel_html
 
     _agree = wheel_example.value == "Reward and safety agree"
     _left, _right = (0.7, 0.3) if _agree else (0.3, 0.7)
-    _comparison = "Right offers less reward and more risk." if _agree else "Right offers more reward and more risk."
-    trial_flow([
-        ("Compare the wheels", example_option_html(_left, 0.2, label="Left"), "Each percentage applies when that wheel is spun."),
-        ("Choose an option", example_option_html(_right, 0.6, label="Right"), _comparison + " Suppose you choose right."),
-        ("See the outcome", "<span>Wheel spin → outcome</span>", f"One of the right option’s two wheels is selected at random. If it is the reward wheel, you have a {_right:.0%} chance of earning a reward."),
-    ])
+    _comparison = (
+        "Right offers less reward and more risk."
+        if _agree
+        else "Right offers more reward and more risk."
+    )
+    _options = (
+        '<div class="exp-trial__options">'
+        + example_option_html(_left, 0.2, label="Left")
+        + example_option_html(_right, 0.6, label="Right")
+        + "</div>"
+    )
+    trial_flow(
+        [
+            (
+                "Compare the options",
+                _options,
+                "Each percentage is the chance of an outcome if that wheel spins.",
+            ),
+            (
+                "Choose",
+                "<kbd>←</kbd> &nbsp; <kbd>→</kbd>",
+                _comparison + " Suppose you choose right.",
+            ),
+            (
+                "Spin one wheel",
+                wheel_html(_right, "reward"),
+                "The game selects one of your option’s two wheels at random. Here it selects reward.",
+            ),
+            (
+                "See the outcome",
+                "<span>Reward earned</span>",
+                f"The reward wheel pays out on {_right:.0%} of spins. This example is a win.",
+            ),
+        ]
+    )
     return
 
 
@@ -273,7 +316,9 @@ def _(DESIGN_PROFILES, mo):
         value=DESIGN_PROFILES["conference"].label,
         label="Task profile",
     )
-    new_session = mo.ui.button(value=0, on_click=lambda value: value + 1, label="New session")
+    new_session = mo.ui.button(
+        value=0, on_click=lambda value: value + 1, label="New session"
+    )
     return new_session, task_profile
 
 
@@ -299,7 +344,9 @@ def _(
     game_session_id = _secrets.token_hex(16)
     game_iframe_id = f"paat-game-{game_session_id}"
     game_schedule = make_schedule(task_profile.value, seed=_seed)
-    _timing = PAATTiming() if task_profile.value == "conference" else PAATTiming.research()
+    _timing = (
+        PAATTiming() if task_profile.value == "conference" else PAATTiming.research()
+    )
     game_response_window_ms = _timing.response_window_ms
     _timeline = build_paat_timeline(game_schedule, timing=_timing)
     _html = build_jspsych_runner_html(
@@ -308,7 +355,13 @@ def _(
     )
     mo.vstack(
         [
-            mo.hstack([task_profile, new_session], justify="start", align="end", gap=1.5, wrap=True),
+            mo.hstack(
+                [task_profile, new_session],
+                justify="start",
+                align="end",
+                gap=1.5,
+                wrap=True,
+            ),
             mo.Html(
                 render_srcdoc_iframe(
                     _html,
@@ -343,14 +396,14 @@ def _(game_response_window_ms, game_results, game_schedule, paat_trials_datafram
             schedule=game_schedule,
             response_window_ms=game_response_window_ms,
             result_received=game_results.value["result_received"],
-        ).assign(source="You")
+        ).assign(source="Your session")
         human_export_error = None
     except (TypeError, ValueError) as _error:
         human_df = paat_trials_dataframe(
             "[]",
             schedule=game_schedule,
             result_received=False,
-        ).assign(source="You")
+        ).assign(source="Your session")
         human_export_error = str(_error)
     return human_df, human_export_error
 
@@ -366,14 +419,24 @@ def _(human_df, human_export_error, note, pa, tiles):
             label="Session export rejected:",
         )
     elif human_df.empty:
-        _out = note("Your choices will appear here when the session finishes.", kind="empty")
+        _out = note(
+            "Your choices will appear here when the session finishes.", kind="empty"
+        )
     else:
         _stats = pa.session_stats(human_df)
         _unit = "points" if human_df["profile"].iloc[0] == "conference" else "dollars"
-        _reward = f"{_stats['reward']:.0f}" if _unit == "points" else f"${_stats['reward']:.2f}"
+        _reward = (
+            f"{_stats['reward']:.0f}"
+            if _unit == "points"
+            else f"${_stats['reward']:.2f}"
+        )
         _out = tiles(
             [
-                ("Risky choices", f"{_stats['p_risky']:.0%}", f"{_stats['answered']} answered trials"),
+                (
+                    "Risky choices",
+                    f"{_stats['p_risky']:.0%}",
+                    f"{_stats['answered']} answered trials",
+                ),
                 ("Median response", f"{_stats['median_rt']:.2f} s", "choice phase"),
                 ("Reward", _reward, _unit),
                 ("Missed deadlines", str(_stats["timeouts"]), "six-second limit"),
@@ -384,36 +447,10 @@ def _(human_df, human_export_error, note, pa, tiles):
 
 
 @app.cell
-def _(get_sim, human_df, mo, note, pa, pd, plots, step_header):
-    _sim = get_sim()
-    _frames = [frame for frame in (human_df, None if _sim is None else _sim["df"]) if frame is not None and not frame.empty]
-    _header = step_header(
-        "Explore",
-        "See how relative reward, relative aversive probability, and motivational congruency shaped choices and response times.",
-        "explore",
-    )
-    if not _frames:
-        _body = note("Play the task above or simulate participants in step 3.", kind="empty")
-    else:
-        _data = pd.concat(_frames, ignore_index=True)
-        _body = mo.ui.tabs(
-            {
-                "Trial type": mo.vstack(
-                    [plots.condition_chart(pa.condition_summary(_data)), plots.rt_chart(pa.condition_summary(_data))],
-                    gap=0.8,
-                ),
-                "Reward evidence": plots.evidence_chart(pa.evidence_summary(_data, "rel_reward"), "rel_reward"),
-                "Aversive evidence": plots.evidence_chart(pa.evidence_summary(_data, "rel_aversive"), "rel_aversive"),
-                "Choice + RT": plots.signed_rt_chart(pa.signed_rts(_data)),
-            }
-        )
-    mo.vstack([_header, _body], gap=0.8)
-    return
-
-
-@app.cell
 def _(PRESETS, mo):
-    preset = mo.ui.dropdown(list(PRESETS), value="Study 1 pattern", label="Starting pattern")
+    preset = mo.ui.dropdown(
+        list(PRESETS), value="Study 1 pattern", label="Starting pattern"
+    )
     return (preset,)
 
 
@@ -423,27 +460,54 @@ def _(DESIGN_PROFILES, PRESETS, mo, preset):
     _coefficients = _preset.coefficients
     _angle = _preset.angle
     sim_profile = mo.ui.dropdown(
-        {DESIGN_PROFILES[name].label: name for name in ("published_study2", "osf_study2", "conference")},
+        {
+            DESIGN_PROFILES[name].label: name
+            for name in ("published_study2", "osf_study2", "conference")
+        },
         value=DESIGN_PROFILES["published_study2"].label,
         label="Simulation profile",
     )
     n_players = mo.ui.number(1, 20, 1, 5, label="Participants")
-    spread = mo.ui.slider(0.0, 0.5, 0.05, 0.0, show_value=True, label="Drift heterogeneity")
+    spread = mo.ui.slider(
+        0.0, 0.5, 0.05, 0.0, show_value=True, label="Drift heterogeneity"
+    )
     sim_params = mo.ui.dictionary(
         {
-            "intercept": mo.ui.number(-1.5, 1.5, 0.01, _coefficients.intercept, label="Drift intercept"),
-            "reward": mo.ui.number(-1.5, 1.5, 0.01, _coefficients.reward, label="Reward effect"),
-            "aversive": mo.ui.number(-1.5, 1.5, 0.01, _coefficients.aversive, label="Aversive effect"),
-            "congruency": mo.ui.number(-1.5, 1.5, 0.01, _coefficients.congruency, label="Congruency shift"),
-            "reward_x_congruency": mo.ui.number(-1.0, 1.0, 0.01, _coefficients.reward_x_congruency, label="Reward × congruency"),
-            "aversive_x_congruency": mo.ui.number(-1.0, 1.0, 0.01, _coefficients.aversive_x_congruency, label="Aversive × congruency"),
+            "intercept": mo.ui.number(
+                -1.5, 1.5, 0.01, _coefficients.intercept, label="Drift intercept"
+            ),
+            "reward": mo.ui.number(
+                -1.5, 1.5, 0.01, _coefficients.reward, label="Reward effect"
+            ),
+            "aversive": mo.ui.number(
+                -1.5, 1.5, 0.01, _coefficients.aversive, label="Aversive effect"
+            ),
+            "congruency": mo.ui.number(
+                -1.5, 1.5, 0.01, _coefficients.congruency, label="Congruency shift"
+            ),
+            "reward_x_congruency": mo.ui.number(
+                -1.0,
+                1.0,
+                0.01,
+                _coefficients.reward_x_congruency,
+                label="Reward × congruency",
+            ),
+            "aversive_x_congruency": mo.ui.number(
+                -1.0,
+                1.0,
+                0.01,
+                _coefficients.aversive_x_congruency,
+                label="Aversive × congruency",
+            ),
             "a": mo.ui.number(0.3, 2.5, 0.01, _angle.a, label="a · threshold"),
             "z": mo.ui.number(0.1, 0.9, 0.01, _angle.z, label="z · risky bias"),
             "t": mo.ui.number(0.05, 1.0, 0.01, _angle.t, label="t · non-decision time"),
-            "theta": mo.ui.number(0.0, 0.7, 0.01, _angle.theta, label="θ · boundary collapse"),
+            "theta": mo.ui.number(
+                0.0, 0.7, 0.01, _angle.theta, label="θ · boundary collapse"
+            ),
         }
     )
-    run_sim = mo.ui.run_button(label="Simulate with ssm-simulators", kind="success")
+    run_sim = mo.ui.run_button(label="Simulate participants", kind="success")
     return n_players, run_sim, sim_params, sim_profile, spread
 
 
@@ -463,12 +527,24 @@ def _(
         [
             step_header(
                 "Simulate",
-                "A trial-wise drift regression feeds the official ssm-simulators angle model; no custom decision process is used.",
+                "How would choices change if participants gave more weight to reward or to an unpleasant outcome?",
                 "simulate",
             ),
-            mo.hstack([preset, sim_profile, n_players, spread], justify="start", align="end", gap=1.2, wrap=True),
+            mo.hstack(
+                [preset, sim_profile, n_players, spread],
+                justify="start",
+                align="end",
+                gap=1.2,
+                wrap=True,
+            ),
             mo.md(f"_{PRESETS[preset.value].description}_"),
-            mo.accordion({"Model parameters": sim_params.hstack(justify="start", gap=1, wrap=True)}),
+            mo.accordion(
+                {
+                    "Model parameters": sim_params.hstack(
+                        justify="start", gap=1, wrap=True
+                    )
+                }
+            ),
             run_sim,
         ],
         gap=0.75,
@@ -497,10 +573,14 @@ def _(
     set_sim(None)
     _values = {name: float(value) for name, value in sim_params.value.items()}
     _coefficients = drift_coefficients_from_mapping(_values)
-    _angle = AngleParameters(a=_values["a"], z=_values["z"], t=_values["t"], theta=_values["theta"])
+    _angle = AngleParameters(
+        a=_values["a"], z=_values["z"], t=_values["t"], theta=_values["theta"]
+    )
     _seed = int(np.random.default_rng().integers(0, 2**31 - 1))
     try:
-        with mo.status.spinner(title="Simulating PAAT participants with the angle model…"):
+        with mo.status.spinner(
+            title="Simulating PAAT participants with the angle model…"
+        ):
             _df = simulate_players(
                 profile=sim_profile.value,
                 coefficients=_coefficients,
@@ -508,9 +588,12 @@ def _(
                 n_players=int(n_players.value),
                 spread=float(spread.value),
                 seed=_seed,
-            ).assign(source="Simulated")
+            ).assign(source="Simulated participants")
     except ValueError as _error:
-        mo.stop(True, note(_html.escape(str(_error)), kind="danger", label="Simulation stopped:"))
+        mo.stop(
+            True,
+            note(_html.escape(str(_error)), kind="danger", label="Simulation stopped:"),
+        )
     set_sim(
         {
             "df": _df,
@@ -532,26 +615,28 @@ def _(get_sim, mo, note, pa, plots):
         _out = note("No simulated cohort yet.", kind="empty")
     else:
         _stats = pa.session_stats(_sim["df"])
-        _timeout_rate = _stats["timeouts"] / _stats["trials"] if _stats["trials"] else 0.0
-        _timeout_note = (
-            note(
-                f"<strong>{_stats['timeouts']} / {_stats['trials']} ({_timeout_rate:.1%})</strong> trials missed the deadline. "
-                "The stock angle LAN used below does not model these right-censored no-response trials; "
-                "fits are blocked when omissions exceed 5% overall or for any participant.",
-                kind="warn" if _stats["timeouts"] else "hint",
-                label="Deadline audit:",
-            )
+        _timeout_rate = (
+            _stats["timeouts"] / _stats["trials"] if _stats["trials"] else 0.0
+        )
+        _timeout_note = note(
+            f"<strong>{_stats['timeouts']} / {_stats['trials']} ({_timeout_rate:.1%})</strong> trials missed the deadline. "
+            "The stock angle LAN used below does not model these right-censored no-response trials; "
+            "fits are blocked when omissions exceed 5% overall or for any participant.",
+            kind="warn" if _stats["timeouts"] else "hint",
+            label="Deadline audit:",
         )
         _out = mo.vstack(
             [
                 note(
                     f"Simulated <strong>{_sim['n_players']} participant(s)</strong> and {len(_sim['df'])} choices. "
                     f"Risky choice rate: <strong>{_stats['p_risky']:.0%}</strong>; median RT: "
-                    f"<strong>{_stats['median_rt']:.2f} s</strong>. These rows also appear in step 2.",
+                    f"<strong>{_stats['median_rt']:.2f} s</strong>. Open Explore to see choices and times by condition.",
                     kind="success",
                 ),
                 _timeout_note,
-                plots.drift_surface_chart(pa.drift_grid(_sim["coefficients"], _sim["df"])),
+                plots.drift_surface_chart(
+                    pa.drift_grid(_sim["coefficients"], _sim["df"])
+                ),
             ],
             gap=0.7,
         )
@@ -560,8 +645,54 @@ def _(get_sim, mo, note, pa, plots):
 
 
 @app.cell
+def _(get_sim, human_df, mo, note, pa, pd, plots, step_header):
+    _sim = get_sim()
+    _frames = [
+        frame
+        for frame in (human_df, None if _sim is None else _sim["df"])
+        if frame is not None and not frame.empty
+    ]
+    _header = step_header(
+        "Explore",
+        "Does the risky option attract more choices when it also offers a greater chance of reward?",
+        "explore",
+    )
+    if not _frames:
+        _body = note(
+            "Play a session or simulate participants to compare choices and response times.",
+            kind="empty",
+        )
+    else:
+        _data = pd.concat(_frames, ignore_index=True)
+        _body = mo.ui.tabs(
+            {
+                "Trial type": mo.vstack(
+                    [
+                        plots.condition_chart(pa.condition_summary(_data)),
+                        plots.rt_chart(pa.condition_summary(_data)),
+                    ],
+                    gap=0.8,
+                ),
+                "Reward evidence": plots.evidence_chart(
+                    pa.evidence_summary(_data, "rel_reward"), "rel_reward"
+                ),
+                "Aversive evidence": plots.evidence_chart(
+                    pa.evidence_summary(_data, "rel_aversive"), "rel_aversive"
+                ),
+                "Choice + RT": plots.signed_rt_chart(pa.signed_rts(_data)),
+            }
+        )
+    mo.vstack([_header, _body], gap=0.8)
+    return
+
+
+@app.cell
 def _(mo):
-    fit_source = mo.ui.dropdown(["Simulated participants", "Your session"], value="Simulated participants", label="Data")
+    fit_source = mo.ui.dropdown(
+        ["Simulated participants", "Your session"],
+        value="Simulated participants",
+        label="Data to fit",
+    )
     hierarchical = mo.ui.switch(value=False, label="Participant effects on drift")
     fit_settings = mo.ui.dictionary(
         {
@@ -570,30 +701,53 @@ def _(mo):
             "chains": mo.ui.number(2, 4, 1, 2, label="Chains"),
         }
     )
-    run_fit = mo.ui.run_button(label="Fit HSSM angle model", kind="success")
+    run_fit = mo.ui.run_button(label="Fit the model", kind="success")
     return fit_settings, fit_source, hierarchical, run_fit
 
 
 @app.cell
-def _(fit_settings, fit_source, hierarchical, mo, run_fit, step_header):
+def _(
+    fit_settings, fit_source, get_sim, human_df, hierarchical, mo, run_fit, step_header
+):
+    from experiments.notebook_ui import fit_source_note
+
+    _sim = get_sim()
+    _data = (
+        human_df
+        if fit_source.value == "Your session"
+        else (None if _sim is None else _sim["df"])
+    )
     mo.vstack(
         [
             step_header(
                 "Fit",
-                "Run an exploratory HSSM fit of the PAAT drift regression and angle-model parameters.",
+                "How much does reward or risk steer the decision? Fit a model that allows people to become less cautious as time passes.",
                 "fit",
             ),
-            mo.hstack([fit_source, hierarchical], justify="start", align="end", gap=1.5, wrap=True),
-            mo.md(
-                "_Conference-session fits are pedagogical, not research inference. Leave hierarchy off for speed; "
-                "multi-participant research fits need more draws, more chains, and full diagnostic review. "
-                "The teaching hierarchy varies drift intercepts/slopes by participant while pooling a, z, t, and θ. "
-                "Congruency is defined by the sign of relative reward, so their supports do not overlap: the "
-                "congruency intercept is an off-support extrapolation and is not interpreted. Fits use observed "
-                "responses only, add no lapse mixture, and are blocked above 5% deadline omissions overall "
-                "or for any participant._"
+            mo.hstack(
+                [fit_source, hierarchical],
+                justify="start",
+                align="end",
+                gap=1.5,
+                wrap=True,
             ),
-            mo.accordion({"Sampler settings": fit_settings.hstack(justify="start", gap=1, wrap=True)}),
+            fit_source_note(fit_source.value, 0 if _data is None else len(_data)),
+            mo.md(
+                "The short conference session gives limited information about individual parameters. "
+                "The model uses answered trials. Fitting stops if deadline omissions exceed 5% overall or for any participant."
+            ),
+            mo.accordion(
+                {
+                    "Model assumptions": mo.md(
+                        "Participant effects allow drift to vary across people while pooling the other parameters. "
+                        "The reward contrast defines the trial condition, so the congruency intercept cannot be interpreted on its own. "
+                        "The fit uses no lapse mixture."
+                    ),
+                    "Sampler settings": fit_settings.hstack(
+                        justify="start", gap=1, wrap=True
+                    ),
+                }
+            ),
             run_fit,
         ],
         gap=0.75,
@@ -621,14 +775,29 @@ def _(
     mo.stop(not run_fit.value)
     set_fit(None)
     _sim = get_sim()
-    _data = human_df if fit_source.value == "Your session" else (None if _sim is None else _sim["df"])
-    mo.stop(_data is None or _data.empty, note("Play a session or simulate participants before fitting.", kind="warn"))
+    _data = (
+        human_df
+        if fit_source.value == "Your session"
+        else (None if _sim is None else _sim["df"])
+    )
+    mo.stop(
+        _data is None or _data.empty,
+        note("Play a session or simulate participants before fitting.", kind="warn"),
+    )
     _table, _excluded = pa.fit_table(_data)
     try:
         pa.require_defensible_uncensored_fit(_excluded)
     except ValueError as _error:
-        mo.stop(True, note(_html.escape(str(_error)), kind="danger", label="Fit blocked:"))
-    mo.stop(len(_table) < 20, note("Fewer than 20 usable choices remain; there is too little information to fit.", kind="warn"))
+        mo.stop(
+            True, note(_html.escape(str(_error)), kind="danger", label="Fit blocked:")
+        )
+    mo.stop(
+        len(_table) < 20,
+        note(
+            "Fewer than 20 usable choices remain; there is too little information to fit.",
+            kind="warn",
+        ),
+    )
     _fingerprint = pa.data_fingerprint(_table)
     _hierarchical = bool(hierarchical.value and _table["participant_id"].nunique() > 1)
     _settings = {name: int(value) for name, value in fit_settings.value.items()}
@@ -639,8 +808,10 @@ def _(
         ):
             _fit = fit_paat(_table, hierarchical=_hierarchical, seed=1, **_settings)
             _ppc = sample_posterior_predictive(_fit, draws=min(100, _settings["draws"]))
-    except Exception as _error:
-        mo.stop(True, note(_html.escape(str(_error)), kind="danger", label="Fit failed:"))
+    except Exception as _error:  # noqa: BLE001 — display backend failures in the notebook
+        mo.stop(
+            True, note(_html.escape(str(_error)), kind="danger", label="Fit failed:")
+        )
     set_fit(
         {
             "fit": _fit,
@@ -669,6 +840,7 @@ def _(
     mo,
     note,
     pa,
+    plots,
     posterior_table,
     interval_coverage_table,
     step_header,
@@ -677,11 +849,14 @@ def _(
     _state = get_fit()
     _header = step_header(
         "Check",
-        "Inspect sampler diagnostics, a one-simulation truth overlay, posterior predictions, and the collapsing boundary.",
+        "How closely do the model’s predictions match the choices and times in your selected data?",
         "check",
     )
     if _state is None:
-        _body = note("No fit yet. Choose data in step 4 and run HSSM.", kind="empty")
+        _body = note(
+            "Play a session or simulate participants, then fit the selected data.",
+            kind="empty",
+        )
     else:
         _current_sim = get_sim()
         _current_data = (
@@ -691,9 +866,10 @@ def _(
         )
         if _current_data is None or _current_data.empty:
             _current_fingerprint = None
+            _current_exclusions = None
             _current_hierarchical = None
         else:
-            _current_table, _ = pa.fit_table(_current_data)
+            _current_table, _current_exclusions = pa.fit_table(_current_data)
             _current_fingerprint = pa.data_fingerprint(_current_table)
             _current_hierarchical = bool(
                 hierarchical.value and _current_table["participant_id"].nunique() > 1
@@ -701,13 +877,14 @@ def _(
         _stale = (
             fit_source.value != _state["source"]
             or _current_fingerprint != _state["fingerprint"]
+            or _current_exclusions != _state["excluded"]
             or _current_hierarchical != _state["hierarchical"]
         )
         if _stale:
             _body = note(
-                "The data or selected source changed after this fit. Run HSSM again before interpreting checks.",
+                "The data or model changed. Refit to update this report.",
                 kind="warn",
-                label="Fit is stale:",
+                label=f"Previous fit · {_state['source']} · {_state['excluded']['kept']} choices.",
             )
         else:
             _fit = _state["fit"]
@@ -723,17 +900,20 @@ def _(
                 _summary = posterior_table(_fit)
             _info = _state["excluded"]
             _settings = _state["settings"]
-            _model_shape = "participant-varying drift" if _state["hierarchical"] else "pooled parameters"
+            _model_shape = (
+                "participant-varying drift"
+                if _state["hierarchical"]
+                else "pooled parameters"
+            )
             _intro = mo.md(
-                f"Fit snapshot: **{_state['source'].lower()}**, profile `{_state['profile']}`, "
-                f"{_model_shape}, {_info['kept']} choices, {_settings['chains']} chain(s) × "
-                f"{_settings['draws']} draws "
-                f"in {_fit.elapsed_s:.1f} s. Excluded {_info['timeouts']} timeout(s) and "
-                f"{_info['anticipations']} response(s) at or below 250 ms. Timeout rate: "
-                f"{_info['timeout_rate']:.1%} overall, {_info['max_participant_timeout_rate']:.1%} for the "
-                "highest-omission participant. The off-support congruency intercept is displayed for model "
-                "completeness but is not interpreted or scored. A truth check only describes this simulated "
-                "dataset; it is not evidence of frequentist coverage or general recoverability."
+                f"**{_state['source']}** · {_info['kept']} fitted choices · {_model_shape}"
+            )
+            _details = mo.md(
+                f"Profile `{_state['profile']}`, {_settings['chains']} chains × {_settings['draws']} draws. "
+                f"Excluded {_info['timeouts']} missed deadlines and {_info['anticipations']} responses at or below 250 ms. "
+                f"Deadline omissions were {_info['timeout_rate']:.1%} overall and up to {_info['max_participant_timeout_rate']:.1%} for one participant. "
+                "The data cannot identify the congruency intercept on its own. Its row is excluded from interpretation and recovery scoring. "
+                "A comparison with generating values describes only this simulation."
             )
             if _diagnostics["ok"]:
                 _diagnostic_note = note(
@@ -750,16 +930,42 @@ def _(
                     kind="warn",
                     label="Diagnostics need attention:",
                 )
-            _views = {"Parameters": table_html(_summary)}
-            try:
-                _predictive = _fit.model.plot_predictive(
-                    dt=_state["ppc"],
-                    col="congruency_code",
-                    uncertainty="band",
+            _warnings = []
+            if _info["timeouts"] or _info["anticipations"]:
+                _warnings.append(
+                    note(
+                        f"This fit excludes {_info['timeouts']} missed deadlines and {_info['anticipations']} very early responses. The likelihood describes answered trials.",
+                        kind="warn",
+                    )
                 )
-                _views["Posterior predictive"] = matplotlib_image(_predictive)
-            except Exception as _error:
-                _views["Posterior predictive"] = note(str(_error), kind="warn", label="Plot unavailable:")
+            if _info["kept"] < 50:
+                _warnings.append(
+                    note(
+                        "This short session gives little information about individual parameter effects.",
+                        kind="warn",
+                    )
+                )
+            _views = {}
+            try:
+                _predictive = plots.fitted_choice_time_figure(_fit.model, _state["ppc"])
+                _primary = mo.vstack(
+                    [
+                        mo.md(
+                            "### Does the model reproduce choices and response times when reward and safety favor different options?"
+                        ),
+                        matplotlib_image(_predictive),
+                        mo.md(
+                            "Read safe choices to the left of zero and risky choices to the right. "
+                            "Compare the blue observations with the dark predicted mean in each condition. "
+                            "The bands contain the middle 50% and 94% of replicated densities. "
+                            "A missed peak or tail shows which choices or times the model struggles to reproduce."
+                        ),
+                    ]
+                )
+            except Exception as _error:  # noqa: BLE001 — display backend failures in the notebook
+                _primary = note(
+                    str(_error), kind="warn", label="Predictive plot unavailable."
+                )
             try:
                 import hssm as _hssm
 
@@ -772,9 +978,18 @@ def _(
                     random_state=2,
                     title="HSSM angle model",
                 )
-                _views["Model cartoon"] = matplotlib_image(_cartoon)
-            except Exception as _error:
-                _views["Model cartoon"] = note(str(_error), kind="warn", label="Plot unavailable:")
+                _views["Model cartoon"] = mo.vstack(
+                    [
+                        matplotlib_image(_cartoon),
+                        mo.md(
+                            "The narrowing boundaries and predicted times illustrate one fitted trial. The observed distribution pools all fitted trials."
+                        ),
+                    ]
+                )
+            except Exception as _error:  # noqa: BLE001 — display backend failures in the notebook
+                _views["Model cartoon"] = note(
+                    str(_error), kind="warn", label="Plot unavailable:"
+                )
             try:
                 import hssm as _hssm
 
@@ -785,9 +1000,17 @@ def _(
                     n_samples=20,
                 )
                 _views["Quantile probability"] = matplotlib_image(_quantiles)
-            except Exception as _error:
-                _views["Quantile probability"] = note(str(_error), kind="warn", label="Plot unavailable:")
-            _body = mo.vstack([_intro, _diagnostic_note, mo.ui.tabs(_views)], gap=0.7)
+            except Exception as _error:  # noqa: BLE001 — display backend failures in the notebook
+                _views["Quantile probability"] = note(
+                    str(_error), kind="warn", label="Plot unavailable:"
+                )
+            _views["Parameter estimates and fit details"] = mo.vstack(
+                [_details, table_html(_summary)]
+            )
+            _body = mo.vstack(
+                [_intro, _diagnostic_note, *_warnings, _primary, mo.accordion(_views)],
+                gap=0.7,
+            )
     mo.vstack([_header, _body], gap=0.8)
     return
 

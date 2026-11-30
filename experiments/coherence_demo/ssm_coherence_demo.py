@@ -1,3 +1,5 @@
+# marimo displays the final expression in each generated cell.
+# ruff: noqa: B018, PLR1711
 import marimo
 
 __generated_with = "0.21.1"
@@ -33,11 +35,7 @@ def _(project_root):
     import pandas as pd
 
     from actors.ssm_actor import DdmActor
-    from analysis.hssm_pipeline import (
-        fit_hssm_model,
-        summarize_behavior,
-        summarize_posterior,
-    )
+    from analysis.hssm_pipeline import summarize_behavior
     from analysis.plotting import behavior_summary_charts
     from experiments.coherence_demo.coherence_timeline import (
         build_coherence_demo_levels,
@@ -49,6 +47,7 @@ def _(project_root):
         motion_trials_dataframe,
         prepare_motion_data,
     )
+    from experiments.coherence_demo.report import fit_motion_report, render_motion_check
     from renderers.motion_coherence.motion_coherence_stimulus import (
         motion_coherence_preview_iframe_html,
     )
@@ -69,7 +68,8 @@ def _(project_root):
         build_jspsych_runner_html,
         coherence_runner_config,
         create_jspsych_marimo_bridge,
-        fit_hssm_model,
+        fit_motion_report,
+        render_motion_check,
         motion_coherence_preview_iframe_html,
         motion_trials_dataframe,
         prepare_motion_data,
@@ -78,7 +78,6 @@ def _(project_root):
         project_root,
         render_srcdoc_iframe,
         summarize_behavior,
-        summarize_posterior,
     )
 
 
@@ -87,9 +86,7 @@ def _(mo):
     from experiments.notebook_ui import step_header
 
     def note(html, kind="hint", label=None):
-        label_html = (
-            f'<span class="exp-note__label">{label}</span> ' if label else ""
-        )
+        label_html = f'<span class="exp-note__label">{label}</span> ' if label else ""
         return mo.Html(
             f'<div class="exp-note exp-note--{kind}">{label_html}{html}</div>'
         )
@@ -119,7 +116,7 @@ def _(mo):
         return mo.Html(
             '<div class="exp-table-wrap">'
             f'<table class="exp-table"><thead><tr>{head}</tr></thead>'
-            f'<tbody>{"".join(body)}</tbody></table></div>'
+            f"<tbody>{''.join(body)}</tbody></table></div>"
         )
 
     def matplotlib_image(plot_object):
@@ -157,9 +154,8 @@ def _(mo):
 
 @app.cell
 def _(mo, project_root):
-    from experiments.tasks_demo.task_switcher import TASK_COHERENCE, sidebar_task_header
-
     from experiments.notebook_ui import SECTIONS
+    from experiments.tasks_demo.task_switcher import TASK_COHERENCE, sidebar_task_header
 
     mo.sidebar(
         [
@@ -169,9 +165,7 @@ def _(mo, project_root):
                 orientation="vertical",
             ),
         ],
-        footer=mo.md(
-            "<small>Actor: DdmActor (ssm-simulators). Fitting: HSSM.</small>"
-        ),
+        footer=mo.md("<small>Actor: DdmActor (ssm-simulators). Fitting: HSSM.</small>"),
     )
     return
 
@@ -193,16 +187,15 @@ def _(mo, project_root):
         ).read_bytes()
     ).decode("ascii")
     from experiments.notebook_ui import START_LINKS
+
     mo.vstack(
         [
             mo.Html(
                 '<div class="exp-hero">'
                 f'<img class="exp-hero__logo" alt="HSSM" src="data:image/png;base64,{_logo}" />'
                 "<h1>Motion Coherence · DDM Actor</h1>"
-                "<p>Set three coherence levels, try the left/right motion task in the browser, "
-                "simulate participants with a forward DDM actor, then fit an HSSM DDM "
-                "whose drift depends on coherence.</p>"
-                f'{START_LINKS}'
+                "<p>Judge whether a cloud of dots is moving left or right. Play a session or simulate participants with a drift-diffusion model. Then see how well the fitted model predicts choices and response times.</p>"
+                f"{START_LINKS}"
                 "</div>"
             ),
             mo.accordion(
@@ -257,7 +250,9 @@ def _():
 
 @app.cell
 def _(FactorTrialGenerator, np):
-    def motion_stimulus_to_strengths(stimulus_factors: dict[str, object]) -> list[float]:
+    def motion_stimulus_to_strengths(
+        stimulus_factors: dict[str, object],
+    ) -> list[float]:
         coherence = float(
             stimulus_factors.get("coherence", stimulus_factors.get("stim_level", 0.0))
         )
@@ -306,9 +301,15 @@ def _(FactorTrialGenerator, np):
 
 @app.cell
 def _(mo):
-    lvl1 = mo.ui.slider(0.0, 1.0, value=0.2, step=0.05, label="Coherence A (proportion)")
-    lvl2 = mo.ui.slider(0.0, 1.0, value=0.5, step=0.05, label="Coherence B (proportion)")
-    lvl3 = mo.ui.slider(0.0, 1.0, value=0.8, step=0.05, label="Coherence C (proportion)")
+    lvl1 = mo.ui.slider(
+        0.0, 1.0, value=0.2, step=0.05, label="Coherence A (proportion)"
+    )
+    lvl2 = mo.ui.slider(
+        0.0, 1.0, value=0.5, step=0.05, label="Coherence B (proportion)"
+    )
+    lvl3 = mo.ui.slider(
+        0.0, 1.0, value=0.8, step=0.05, label="Coherence C (proportion)"
+    )
     dot_lifetime_s = mo.ui.number(
         start=0.01,
         stop=10.0,
@@ -320,7 +321,7 @@ def _(mo):
         start=1,
         stop=20,
         value=5,
-        label="Trials per level (demo)",
+        label="Session trials per level",
     )
     return demo_trials_per_level, dot_lifetime_s, lvl1, lvl2, lvl3
 
@@ -334,19 +335,43 @@ def _(mo):
 @app.cell
 def _(demo_trials_per_level, dot_lifetime_s, lvl1, lvl2, lvl3, mo, set_game_settings):
     def _start_game(_):
-        set_game_settings((lvl1.value, lvl2.value, lvl3.value, dot_lifetime_s.value, demo_trials_per_level.value))
+        set_game_settings(
+            (
+                lvl1.value,
+                lvl2.value,
+                lvl3.value,
+                dot_lifetime_s.value,
+                demo_trials_per_level.value,
+            )
+        )
 
-    new_session = mo.ui.button(label="Start a new session with these settings", on_click=_start_game)
+    new_session = mo.ui.button(
+        label="Start a new session with these settings", on_click=_start_game
+    )
     return (new_session,)
 
 
 @app.cell
-def _(MOTION_N_DOTS, MOTION_PREVIEW_HEIGHT, MOTION_PREVIEW_WIDTH, MOTION_SEED, MOTION_SPEED_PX_S,
-      demo_trials_per_level, dot_lifetime_s, lvl1, lvl2, lvl3, mo, motion_coherence_preview_iframe_html,
-      new_session, step_header):
+def _(
+    MOTION_N_DOTS,
+    MOTION_PREVIEW_HEIGHT,
+    MOTION_PREVIEW_WIDTH,
+    MOTION_SEED,
+    MOTION_SPEED_PX_S,
+    demo_trials_per_level,
+    dot_lifetime_s,
+    lvl1,
+    lvl2,
+    lvl3,
+    mo,
+    motion_coherence_preview_iframe_html,
+    new_session,
+    step_header,
+):
     from experiments.notebook_ui import trial_flow
 
     _lifetime = float(dot_lifetime_s.value)
+
     def _preview(stim_level: float, label: str):
         html = motion_coherence_preview_iframe_html(
             float(stim_level),
@@ -364,25 +389,61 @@ def _(MOTION_N_DOTS, MOTION_PREVIEW_HEIGHT, MOTION_PREVIEW_WIDTH, MOTION_SEED, M
         mo.vstack([_preview(slider.value, label), slider], gap=0.3)
         for slider, label in ((lvl1, "A"), (lvl2, "B"), (lvl3, "C"))
     ]
-    mo.vstack([
-        step_header("Play", "Which way are the dots moving?", "play"),
-        mo.md("**Coherence** is the fraction of dots moving together. At 20%, about one dot in five follows the signal. Adjust these previews to see how visible the motion becomes."),
-        mo.hstack(_patches, wrap=True, justify="start"),
-        trial_flow([
-            ("Watch the dots", "<span>Weak → strong motion</span>", "In the task, the signal can point left or right at any strength."),
-            ("Choose a direction", "<kbd>←</kbd> &nbsp; <kbd>→</kbd>", "Press an arrow key. Each trial records your choice and response time."),
-            ("Read the feedback", "<span>Correct or incorrect</span>", "See whether your key matched the direction, then judge a new patch."),
-        ]),
-        mo.accordion({"Session settings": mo.hstack([dot_lifetime_s, demo_trials_per_level], wrap=True)}),
-        new_session,
-    ])
+    mo.vstack(
+        [
+            step_header("Play", "Which way are the dots moving?", "play"),
+            mo.md(
+                "**Coherence** is the fraction of dots moving together. At 20%, about one dot in five follows the signal. Adjust these previews to see how visible the motion becomes."
+            ),
+            mo.hstack(_patches, wrap=True, justify="start"),
+            trial_flow(
+                [
+                    (
+                        "Watch the dots",
+                        "<span>Weak → strong motion</span>",
+                        "In the task, the signal can point left or right at any strength.",
+                    ),
+                    (
+                        "Choose a direction",
+                        "<kbd>←</kbd> &nbsp; <kbd>→</kbd>",
+                        "Press an arrow key. Each trial records your choice and response time.",
+                    ),
+                    (
+                        "Read the feedback",
+                        "<span>Correct or incorrect</span>",
+                        "See whether your key matched the direction, then judge a new patch.",
+                    ),
+                ]
+            ),
+            mo.accordion(
+                {
+                    "Session settings": mo.hstack(
+                        [dot_lifetime_s, demo_trials_per_level], wrap=True
+                    )
+                }
+            ),
+            new_session,
+        ]
+    )
     return
 
 
 @app.cell
-def _(MOTION_CANVAS_HEIGHT, MOTION_CANVAS_WIDTH, MOTION_N_DOTS, MOTION_SEED, MOTION_SPEED_PX_S,
-      build_coherence_demo_levels, build_coherence_timeline, build_jspsych_runner_html, coherence_runner_config,
-      get_game_settings, make_motion_coherence_trials, mo, render_srcdoc_iframe):
+def _(
+    MOTION_CANVAS_HEIGHT,
+    MOTION_CANVAS_WIDTH,
+    MOTION_N_DOTS,
+    MOTION_SEED,
+    MOTION_SPEED_PX_S,
+    build_coherence_demo_levels,
+    build_coherence_timeline,
+    build_jspsych_runner_html,
+    coherence_runner_config,
+    get_game_settings,
+    make_motion_coherence_trials,
+    mo,
+    render_srcdoc_iframe,
+):
     import secrets as _secrets
 
     _a, _b, _c, _lifetime, _reps = get_game_settings()
@@ -409,8 +470,11 @@ def _(MOTION_CANVAS_HEIGHT, MOTION_CANVAS_WIDTH, MOTION_N_DOTS, MOTION_SEED, MOT
             title="Motion coherence demo", session_id=demo_session_id
         ),
     )
-    mo.vstack([
-            mo.md(f"**Current session** · {len(demo_levels)} trials at {_a:.0%}, {_b:.0%}, and {_c:.0%} coherence."),
+    mo.vstack(
+        [
+            mo.md(
+                f"**Current session** · {len(demo_levels)} trials at {_a:.0%}, {_b:.0%}, and {_c:.0%} coherence."
+            ),
             mo.Html(
                 render_srcdoc_iframe(
                     demo_html,
@@ -432,20 +496,20 @@ def _(create_jspsych_marimo_bridge, demo_iframe_id, demo_session_id):
         session_id=demo_session_id, iframe_id=demo_iframe_id
     )
     demo_results
-    return demo_results,
+    return (demo_results,)
 
 
 @app.cell
 def _(demo_results, motion_trials_dataframe):
     demo_df = motion_trials_dataframe(demo_results.value["rows_json"])
-    return demo_df,
+    return (demo_df,)
 
 
 @app.cell
 def _(demo_df, mo, note, tiles):
     if demo_df.empty:
         _demo_stats = note(
-            "Finish the demo above to see your accuracy and response times here.",
+            "Finish the session to see your accuracy and response times here.",
             kind="empty",
         )
     else:
@@ -458,77 +522,7 @@ def _(demo_df, mo, note, tiles):
                 ("Mean RT", f"{_rt:.2f} s", "across completed trials"),
             ]
         )
-    mo.vstack([mo.md("#### Your demo"), _demo_stats], gap=0.5)
-    return
-
-
-@app.cell
-def _(
-    FIT_DF_COLUMNS,
-    behavior_summary_charts,
-    demo_df,
-    get_sim,
-    mo,
-    note,
-    pd,
-    step_header,
-    summarize_behavior,
-    table_html,
-):
-    import altair as alt
-
-    _stored = get_sim()
-    _df = _stored if _stored is not None else pd.DataFrame(columns=FIT_DF_COLUMNS)
-    _header = step_header(
-        "Explore",
-        "Compare accuracy and response times from your demo and simulated participants.",
-        "explore",
-    )
-    _tabs: dict[str, object] = {}
-    if not _df.empty:
-        by = summarize_behavior(_df)
-        by_labeled = by.rename(
-            columns={
-                "stim_level": "coherence (proportion)",
-                "acc": "accuracy (proportion)",
-                "rt_mean": "mean RT (s)",
-                "rt_med": "median RT (s)",
-                "n": "trials (count)",
-            }
-        )
-        _tabs["Simulation"] = mo.vstack(
-            [
-                table_html(by_labeled),
-                mo.ui.altair_chart(behavior_summary_charts(by, alt=alt)),
-            ],
-            gap=0.6,
-        )
-    if not demo_df.empty:
-        by_demo = summarize_behavior(demo_df)
-        by_demo_labeled = by_demo.rename(
-            columns={
-                "stim_level": "coherence (proportion)",
-                "acc": "accuracy (proportion)",
-                "rt_mean": "mean RT (s)",
-                "rt_med": "median RT (s)",
-                "n": "trials (count)",
-            }
-        )
-        _tabs["Your session"] = mo.vstack(
-            [
-                table_html(by_demo_labeled),
-                mo.ui.altair_chart(behavior_summary_charts(by_demo, alt=alt)),
-            ],
-            gap=0.6,
-        )
-    if not _tabs:
-        _body = note(
-            "Play a session or simulate participants to see their choices and response times.",
-            kind="empty",
-        )
-    else:
-        _body = mo.ui.tabs(_tabs)
-    mo.vstack([_header, _body], gap=0.8)
+    mo.vstack([mo.md("#### Your session"), _demo_stats], gap=0.5)
     return
 
 
@@ -595,7 +589,7 @@ def _(mo):
         step=0.05,
         label="Lapse RT extra (s, added to t)",
     )
-    run_sim = mo.ui.run_button(label="Run simulation", kind="success")
+    run_sim = mo.ui.run_button(label="Simulate participants", kind="success")
     return (
         boundary_a,
         lapse,
@@ -629,7 +623,7 @@ def _(
         [
             step_header(
                 "Simulate",
-                "Generate synthetic participants with DdmActor (ssm-simulators), then compare them in Explore.",
+                "How would participants respond at these coherence levels if they accumulated noisy evidence toward each choice?",
                 "simulate",
             ),
             mo.hstack(
@@ -643,7 +637,9 @@ def _(
                 {
                     "DDM simulator settings": mo.vstack(
                         [
-                            mo.hstack([v_intercept, v_scale, boundary_a], gap=1, wrap=True),
+                            mo.hstack(
+                                [v_intercept, v_scale, boundary_a], gap=1, wrap=True
+                            ),
                             mo.hstack([starting_z, ndt, lapse], gap=1, wrap=True),
                             mo.hstack([lapse_rt_extra], gap=1, wrap=True),
                         ],
@@ -737,7 +733,7 @@ def _(
     df = _stored if _stored is not None else pd.DataFrame(columns=FIT_DF_COLUMNS)
     if df.empty:
         _sim_note = note(
-            "Click <strong>Run simulation</strong> to generate synthetic data.",
+            "Choose a trial count and press <strong>Simulate participants</strong>.",
             kind="empty",
         )
     else:
@@ -747,7 +743,77 @@ def _(
             kind="success",
         )
     _sim_note
-    return df,
+    return (df,)
+
+
+@app.cell
+def _(
+    FIT_DF_COLUMNS,
+    behavior_summary_charts,
+    demo_df,
+    get_sim,
+    mo,
+    note,
+    pd,
+    step_header,
+    summarize_behavior,
+    table_html,
+):
+    import altair as alt
+
+    _stored = get_sim()
+    _df = _stored if _stored is not None else pd.DataFrame(columns=FIT_DF_COLUMNS)
+    _header = step_header(
+        "Explore",
+        "Do stronger motion signals lead to more correct choices and quicker responses?",
+        "explore",
+    )
+    _tabs: dict[str, object] = {}
+    if not _df.empty:
+        by = summarize_behavior(_df)
+        by_labeled = by.rename(
+            columns={
+                "stim_level": "coherence (proportion)",
+                "acc": "accuracy (proportion)",
+                "rt_mean": "mean RT (s)",
+                "rt_med": "median RT (s)",
+                "n": "trials (count)",
+            }
+        )
+        _tabs["Simulated participants"] = mo.vstack(
+            [
+                table_html(by_labeled),
+                mo.ui.altair_chart(behavior_summary_charts(by, alt=alt)),
+            ],
+            gap=0.6,
+        )
+    if not demo_df.empty:
+        by_demo = summarize_behavior(demo_df)
+        by_demo_labeled = by_demo.rename(
+            columns={
+                "stim_level": "coherence (proportion)",
+                "acc": "accuracy (proportion)",
+                "rt_mean": "mean RT (s)",
+                "rt_med": "median RT (s)",
+                "n": "trials (count)",
+            }
+        )
+        _tabs["Your session"] = mo.vstack(
+            [
+                table_html(by_demo_labeled),
+                mo.ui.altair_chart(behavior_summary_charts(by_demo, alt=alt)),
+            ],
+            gap=0.6,
+        )
+    if not _tabs:
+        _body = note(
+            "Play a session or simulate participants to see their choices and response times.",
+            kind="empty",
+        )
+    else:
+        _body = mo.ui.tabs(_tabs)
+    mo.vstack([_header, _body], gap=0.8)
+    return
 
 
 @app.cell
@@ -783,22 +849,30 @@ def _(mo):
             ),
         }
     )
-    run_fit = mo.ui.run_button(label="Run HSSM fit", kind="success")
+    run_fit = mo.ui.run_button(label="Fit the model", kind="success")
     return fit_settings, hssm_data_source, run_fit
 
 
 @app.cell
-def _(fit_settings, hssm_data_source, mo, run_fit, step_header):
+def _(demo_df, df, fit_settings, hssm_data_source, mo, run_fit, step_header):
+    from experiments.notebook_ui import fit_source_note
+
+    _data = demo_df if hssm_data_source.value == "Your session" else df
     mo.vstack(
         [
             step_header(
                 "Fit",
-                "Estimate an HSSM DDM with drift depending on coherence.",
+                "How strongly does motion guide a choice? HSSM estimates drift, the rate at which evidence accumulates toward a response.",
                 "fit",
             ),
             hssm_data_source,
+            fit_source_note(hssm_data_source.value, len(_data)),
             mo.accordion(
-                {"Sampler settings": fit_settings.hstack(justify="start", gap=1, wrap=True)}
+                {
+                    "Sampler settings": fit_settings.hstack(
+                        justify="start", gap=1, wrap=True
+                    )
+                }
             ),
             run_fit,
         ],
@@ -809,107 +883,51 @@ def _(fit_settings, hssm_data_source, mo, run_fit, step_header):
 
 @app.cell
 def _(
-    demo_df,
-    df,
-    fit_hssm_model,
-    fit_settings,
-    hssm_data_source,
-    mo,
-    note,
-    run_fit,
-    set_fit,
-    summarize_posterior,
+    demo_df, df, fit_motion_report, fit_settings, hssm_data_source, mo, run_fit, set_fit
 ):
     mo.stop(not run_fit.value)
-    _use_demo = hssm_data_source.value == "Your session"
-    fit_df = demo_df if _use_demo else df
+    set_fit(None)
+    _source = hssm_data_source.value
+    _data = demo_df if _source == "Your session" else df
     mo.stop(
-        fit_df.empty,
-        note(
-            "No data to fit yet: finish the demo (step 1) or run a simulation (step 3).",
+        _data.empty,
+        mo.callout(
+            f"{_source} has no trials yet. Play a session or simulate participants first.",
             kind="warn",
         ),
     )
-    _settings = {name: int(value) for name, value in fit_settings.value.items()}
-    model, idata = fit_hssm_model(
-        fit_df,
-        draws=_settings["draws"],
-        tune=_settings["tune"],
-        chains=_settings["chains"],
-    )
-    summ = summarize_posterior(idata)
-    set_fit(
-        {
-            "fit_df": fit_df,
-            "model": model,
-            "idata": idata,
-            "summ": summ,
-            "chains": _settings["chains"],
-            "source": hssm_data_source.value,
-        }
-    )
-    note(
-        f"Fit complete on <strong>{hssm_data_source.value.lower()}</strong> "
-        f"({len(fit_df)} trials).",
-        kind="success",
-    )
+    with mo.status.spinner(title="Fitting choices and response times…"):
+        _fit = fit_motion_report(_data, _source, **fit_settings.value)
+    set_fit(_fit)
     return
 
 
 @app.cell
-def _(get_fit, matplotlib_image, mo, note, step_header, table_html):
-    import hssm.plotting as _hplot
-
-    _header = step_header(
-        "Check",
-        "Inspect the posterior and the HSSM model cartoon.",
-        "check",
+def _(
+    demo_df,
+    df,
+    get_fit,
+    hssm_data_source,
+    matplotlib_image,
+    mo,
+    render_motion_check,
+    step_header,
+    table_html,
+):
+    _source = hssm_data_source.value
+    _data = demo_df if _source == "Your session" else df
+    mo.vstack(
+        [
+            step_header(
+                "Check",
+                "Compare the fitted model’s predictions with the trials used to estimate it.",
+                "check",
+            ),
+            render_motion_check(
+                get_fit(), _source, _data, matplotlib_image, table_html
+            ),
+        ]
     )
-    _fit = get_fit()
-    if _fit is None:
-        _body = note(
-            "Run <strong>Run HSSM fit</strong> in step 4 to populate Check.",
-            kind="empty",
-        )
-    else:
-        _parts = [table_html(_fit["summ"])]
-        if int(_fit["chains"]) < 2:
-            _parts.append(
-                note(
-                    "Convergence diagnostics like <code>r_hat</code> require at least 2 chains; "
-                    "current fit used 1 chain.",
-                    kind="warn",
-                )
-            )
-        _idata_pp = _fit["model"].sample_posterior_predictive(
-            dt=_fit["idata"],
-            inplace=False,
-            include_group_specific=False,
-            kind="response",
-        )
-        _ax_or_grid = _hplot.plot_model_cartoon(
-            _fit["model"],
-            dt=_idata_pp,
-            data=_fit["fit_df"],
-            predictive_group="posterior_predictive",
-            plot_data=True,
-            n_samples=20,
-            uncertainty="band",
-            bins=100,
-            title="HSSM Model Cartoon",
-            xlabel="Response time (s)",
-        )
-        _obj = (
-            _ax_or_grid[0]
-            if isinstance(_ax_or_grid, list) and _ax_or_grid
-            else _ax_or_grid
-        )
-        _parts_tabs = {
-            "Posterior": mo.vstack(_parts, gap=0.5),
-            "Model cartoon": matplotlib_image(_obj),
-        }
-        _body = mo.ui.tabs(_parts_tabs)
-    mo.vstack([_header, _body], gap=0.8)
     return
 
 

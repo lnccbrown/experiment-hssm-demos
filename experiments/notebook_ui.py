@@ -5,7 +5,9 @@ from html import escape
 
 import marimo as mo
 
-SECTIONS = {f"#{name.lower()}": name for name in ("Play", "Simulate", "Explore", "Fit", "Check")}
+SECTIONS = {
+    f"#{name.lower()}": name for name in ("Play", "Simulate", "Explore", "Fit", "Check")
+}
 
 START_LINKS = (
     '<div class="exp-hero__steps"><a href="#play">Play a session</a>'
@@ -25,7 +27,22 @@ def trial_flow(steps: Iterable[tuple[str, str, str]]) -> mo.Html:
     """Each card contains a title, rendered task stimulus, and plain-text caption."""
     cards = "".join(
         f'<li><h4>{escape(title)}</h4><div class="exp-trial__visual">{visual}</div>'
-        f'<p>{escape(caption)}</p></li>'
+        f"<p>{escape(caption)}</p></li>"
         for title, visual, caption in steps
     )
     return mo.Html(f'<ol class="exp-trial" aria-label="One example trial">{cards}</ol>')
+
+
+def fit_source_note(source: str, count: int) -> mo.Html:
+    if count:
+        return mo.md(
+            f"**{source}** has {count:,} recorded trials available for fitting."
+        )
+    action = (
+        "[Play a session](#play)"
+        if source == "Your session"
+        else "[Simulate participants](#simulate)"
+    )
+    return mo.md(
+        f"**{source}** has no trials yet. {action} or select the other source."
+    )
