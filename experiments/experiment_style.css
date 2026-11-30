@@ -72,18 +72,6 @@
   scroll-margin-top: 1rem;
 }
 
-.exp-step__num {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  border-radius: 999px;
-  background: var(--exp-accent);
-  color: #fff;
-  font-weight: 700;
-}
-
 .exp-step__title {
   margin: 0;
   font-size: 1.45rem;
@@ -308,4 +296,48 @@
 
 [role="tab"] {
   flex: 0 0 auto;
+}
+
+/* Unscored examples use the same stimulus elements as the live game. */
+.exp-trial {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+.exp-trial > li {
+  display: flex;
+  flex-direction: column;
+  padding: 0.8rem;
+  border: 1px solid var(--exp-hero-border);
+  border-radius: 12px;
+}
+.exp-trial h4, .exp-trial p { margin: 0; }
+.exp-trial p { font-size: 0.9rem; line-height: 1.45; }
+.exp-trial__visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 auto;
+  min-height: 3.4rem;
+  margin: 0.55rem 0;
+  color: var(--exp-accent);
+  font-weight: 650;
+}
+.exp-trial__visual kbd {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid currentColor;
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  font-size: 1.2rem;
+}
+.exp-trial .paat-example { margin: 0; }
+.exp-trial .paat-option { width: auto; padding: 0.3rem; border: 0; box-shadow: none; }
+.exp-trial .paat-wheel { width: 2.8rem; }
+.exp-trial .paat-wheel__label { font-size: 0.68rem; }
+.exp-trial .pst-example .pst-card { width: 2.8rem; height: 2.8rem; }
+.exp-trial .pst-example .pst-glyph, .exp-trial .pst-example .pst-shape {
+  font-size: 1.55rem; width: 1.8rem; height: 1.8rem;
 }

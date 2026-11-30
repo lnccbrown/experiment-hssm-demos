@@ -68,5 +68,5 @@ def choice_screen_html(trial: PAATTrialSpec, *, status_label: str = "") -> str:
     )
 
 
-def example_option_html(p_reward: float = 0.7, p_aversive: float = 0.3) -> str:
-    return f'<div class="paat-example">{_option("example", p_reward, p_aversive, clickable=False)}</div>'
+def example_option_html(p_reward: float = 0.7, p_aversive: float = 0.3, *, label: str = "example") -> str:
+    return f'<div class="paat-example">{_option(label, p_reward, p_aversive, clickable=False)}</div>'

@@ -101,11 +101,7 @@ def _(project_root):
 
 @app.cell
 def _(mo, np):
-    def step_header(number, title, lead, anchor):
-        return mo.Html(
-            f'<div class="exp-step" id="{anchor}"><span class="exp-step__num">{number}</span>'
-            f'<div><h2 class="exp-step__title">{title}</h2><p class="exp-step__lead">{lead}</p></div></div>'
-        )
+    from experiments.notebook_ui import step_header
 
     def note(html, kind="hint", label=None):
         """Compact message; kind is hint, empty, warn, danger or success (styles in pst_app.css)."""
@@ -167,17 +163,13 @@ def _(mo):
 def _(mo, project_root):
     from experiments.tasks_demo.task_switcher import TASK_PST, sidebar_task_header
 
+    from experiments.notebook_ui import SECTIONS
+
     mo.sidebar(
         [
             sidebar_task_header(mo, current=TASK_PST, project_root=project_root),
             mo.nav_menu(
-                {
-                    "#play": "1 · Play",
-                    "#explore": "2 · Explore",
-                    "#simulate": "3 · Simulate",
-                    "#fit": "4 · Fit",
-                    "#recovery": "5 · Recovery illustration",
-                },
+                SECTIONS,
                 orientation="vertical",
             ),
         ],
@@ -191,16 +183,7 @@ def _(mo, project_root, pst_css):
     import base64 as _base64
 
     _logo = _base64.b64encode((project_root / "assets" / "logo" / "mobius_transparent.png").read_bytes()).decode("ascii")
-    _steps = "".join(
-        f'<a href="#{anchor}">{label}</a>'
-        for anchor, label in [
-            ("play", "1 · Play"),
-            ("explore", "2 · Explore"),
-            ("simulate", "3 · Simulate"),
-            ("fit", "4 · Fit"),
-            ("recovery", "5 · Recovery illustration"),
-        ]
-    )
+    from experiments.notebook_ui import START_LINKS
     mo.vstack(
         [
             mo.Html(f"<style>{pst_css()}</style>"),
@@ -211,7 +194,7 @@ def _(mo, project_root, pst_css):
                 "<p>Two symbols appear; one of them is correct more often, but never always. Play for a few "
                 "minutes, then see how a reinforcement-learning model explains both <strong>what</strong> you "
                 "chose and <strong>how fast</strong> you chose it.</p>"
-                f'<div class="exp-hero__steps">{_steps}</div>'
+                f'{START_LINKS}'
                 "</div>"
             ),
             mo.accordion(
@@ -298,15 +281,27 @@ def _(
     game_schedule = make_schedule(_config, seed=int(np.random.default_rng().integers(2**31 - 1)))
     _timeline = build_pst_timeline(game_schedule, **game_options)
     _html = build_jspsych_runner_html(_timeline, config=pst_runner_config(session_id=game_session_id))
+    from experiments.notebook_ui import trial_flow
+    from renderers.pst_symbols import example_cards_html
+
+    _practice = game_schedule.glyphs[_config.n_symbols : _config.n_symbols + 2]
+    _pair = example_cards_html(_practice, _config.symbol_set)
+    _steps = [
+        ("See a pair", _pair, "Symbols return in pairs. Learn which symbol pays more often."),
+        ("Choose", "<kbd>←</kbd> &nbsp; <kbd>→</kbd>", "Press an arrow key or click a symbol. The game records the choice and how long it took."),
+        ("Get feedback", "<span>Correct! +1</span>", "A point means this choice was rewarded. Even the better symbol can earn zero on a trial."),
+        ("Meet the pair again", _pair, "Use earlier outcomes when you next see this pair."),
+    ]
+    if game_options["include_test"]:
+        _steps.append(("Final round", "<span>New pairs</span>", "Choose among familiar symbols in new combinations. This round gives no feedback."))
     _duration = pst_learning_duration_text(_config)
     _profile = "Quick" if game_length.value == "quick" else "Thorough"
     mo.vstack(
         [
             step_header(
-                1,
                 "Play",
                 f"{_profile} profile: {_duration} of learning, plus optional practice and final rounds. "
-                "Choose with the &larr; and &rarr; keys (fastest) or by clicking a symbol.",
+                "Try the example below, then start the game.",
                 "play",
             ),
             mo.hstack(
@@ -316,6 +311,7 @@ def _(
                 gap=1.5,
                 wrap=True,
             ),
+            trial_flow(_steps),
             mo.Html(
                 render_srcdoc_iframe(
                     _html,
@@ -380,7 +376,6 @@ def _(game_schedule, get_sim, human_df, mo, note, pa, pd, plots, step_header, sy
     _sim = get_sim()
     _frames = [f for f in (human_df, None if _sim is None else _sim["df"]) if f is not None and not f.empty]
     _header = step_header(
-        2,
         "Explore",
         "How choices and response times changed while learning: your game and simulated players side by side.",
         "explore",
@@ -482,7 +477,6 @@ def _(mo, n_players, preset, run_sim, sim_blocks, sim_params, spread, step_heade
     mo.vstack(
         [
             step_header(
-                3,
                 "Simulate",
                 "Virtual players run the same task with the model. Start from the paper's values or set your own, "
                 "then compare with your game in step 2.",
@@ -572,7 +566,7 @@ def _(get_sim, mo, pa, plots):
                     f"{_stats['timeouts']} deadline omission(s). These players now also "
                     "appear in step 2."
                 ),
-                plots.learning_curve_chart(pa.learning_curves(_sim["df"]), title="Simulated players"),
+                plots.learning_curve_chart(pa.learning_curves(_sim["df"]), title="Simulated participants"),
             ]
         )
     _out
@@ -581,7 +575,7 @@ def _(get_sim, mo, pa, plots):
 
 @app.cell
 def _(mo):
-    fit_source = mo.ui.radio(["Your game", "Simulated players"], value="Your game", inline=True, label="Data to fit")
+    fit_source = mo.ui.radio(["Your session", "Simulated participants"], value="Your session", inline=True, label="Data to fit")
     fit_model = mo.ui.dropdown(
         {
             "Model 6: learning from wins and losses, changing caution": "model6",
@@ -606,7 +600,6 @@ def _(fit_model, fit_settings, fit_source, mo, run_fit, step_header):
     mo.vstack(
         [
             step_header(
-                4,
                 "Fit",
                 "HSSM estimates one session directly or uses a hierarchical, partially pooled model for multiple players.",
                 "fit",
@@ -640,7 +633,7 @@ def _(
 
     mo.stop(not run_fit.value)
     _sim = get_sim()
-    _data = human_df if fit_source.value == "Your game" else (None if _sim is None else _sim["df"])
+    _data = human_df if fit_source.value == "Your session" else (None if _sim is None else _sim["df"])
     mo.stop(
         _data is None or _data.empty,
         note("No data to fit yet: play the game (step 1) or simulate players (step 3).", kind="warn"),
@@ -657,7 +650,7 @@ def _(
     except Exception as _error:  # show data or sampler problems in the app, not as a traceback
         mo.stop(True, note(_html.escape(str(_error)), kind="danger", label="The fit failed:"))
     _truth = None
-    if fit_source.value == "Simulated players" and fit_model.value == "model6":
+    if fit_source.value == "Simulated participants" and fit_model.value == "model6":
         _truth = _sim["players"][0] if _sim["n"] == 1 else _sim["theta"]
     set_fit(
         {
@@ -805,7 +798,7 @@ def _(
             _first = _rows[_rows["participant_id"] == _first_id]
             _participant_draws = _fit.participant_draws(np.arange(_fit.n_samples))
             _estimates = {name: float(np.median(values[:, 0])) for name, values in _participant_draws.items()}
-            _whose = "your session" if _state["source"] == "Your game" else "first simulated player"
+            _whose = "your session" if _state["source"] == "Your session" else "first simulated player"
             _views = {
                 "Posterior predictive check": mo.vstack(
                     [
@@ -832,7 +825,7 @@ def _(
                     title=f"Symbol values implied by the fitted model ({_whose})",
                 ),
             }
-            if _state["source"] == "Your game":
+            if _state["source"] == "Your session":
                 _views["Session-level summary"] = tiles(
                     [
                         (item["topic"], item["value"], item["text"])
@@ -852,7 +845,6 @@ def _(
 def _(get_fit, mo, note, plots, posterior_html, posterior_table, step_header):
     _state = get_fit()
     _header = step_header(
-        5,
         "Single-dataset recovery illustration",
         "For simulated data only: compare one fitted dataset with its known generating settings.",
         "recovery",

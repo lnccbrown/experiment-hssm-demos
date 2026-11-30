@@ -88,12 +88,7 @@ def _():
 def _(mo):
     import math as _math
 
-    def step_header(number, title, lead, anchor):
-        return mo.Html(
-            f'<div class="exp-step" id="{anchor}"><span class="exp-step__num">{number}</span>'
-            f'<div><h2 class="exp-step__title">{title}</h2>'
-            f'<p class="exp-step__lead">{lead}</p></div></div>'
-        )
+    from experiments.notebook_ui import step_header
 
     def note(text, kind="hint", label=None):
         prefix = f'<span class="exp-note__label">{label}</span> ' if label else ""
@@ -179,17 +174,13 @@ def _(mo):
 def _(mo, project_root):
     from experiments.tasks_demo.task_switcher import TASK_PAAT, sidebar_task_header
 
+    from experiments.notebook_ui import SECTIONS
+
     mo.sidebar(
         [
             sidebar_task_header(mo, current=TASK_PAAT, project_root=project_root),
             mo.nav_menu(
-                {
-                    "#play": "1 · Play",
-                    "#explore": "2 · Explore",
-                    "#simulate": "3 · Simulate",
-                    "#fit": "4 · Fit",
-                    "#check": "5 · Check",
-                },
+                SECTIONS,
                 orientation="vertical",
             ),
         ],
@@ -203,16 +194,7 @@ def _(mo, paat_css, project_root):
     import base64 as _base64
 
     _logo = _base64.b64encode((project_root / "assets" / "logo" / "mobius_transparent.png").read_bytes()).decode("ascii")
-    _path = "".join(
-        f'<a href="#{anchor}">{label}</a>'
-        for anchor, label in (
-            ("play", "1 · Play"),
-            ("explore", "2 · Explore"),
-            ("simulate", "3 · Simulate"),
-            ("fit", "4 · Fit"),
-            ("check", "5 · Check"),
-        )
-    )
+    from experiments.notebook_ui import START_LINKS
     mo.vstack(
         [
             mo.Html(f"<style>{paat_css()}</style>"),
@@ -222,7 +204,7 @@ def _(mo, paat_css, project_root):
                 "<h1>Probabilistic Approach-Avoidance Task</h1>"
                 "<p>Choose between uncertain reward and aversive outcomes, then follow the same data through "
                 "<strong>ssm-simulators</strong> and the built-in HSSM <code>angle</code> model.</p>"
-                f'<div class="exp-hero__steps">{_path}</div></div>'
+                f'{START_LINKS}</div>'
             ),
             mo.Html(
                 '<div class="exp-model-strip exp-model-strip--params">'
@@ -251,6 +233,36 @@ def _(mo, paat_css, project_root):
         ],
         gap=0.65,
     )
+    return
+
+
+@app.cell
+def _(mo, step_header):
+    wheel_example = mo.ui.radio(
+        ["Reward and safety agree", "Reward and safety conflict"],
+        value="Reward and safety conflict", inline=True, label="Worked example",
+    )
+    mo.vstack([
+        step_header("Play", "Which option would you choose for a chance of reward?", "play"),
+        mo.md("Each option has two wheels. **Risky** means the option with the higher chance of an unpleasant outcome. The game records your choice and response time."),
+        wheel_example,
+    ])
+    return (wheel_example,)
+
+
+@app.cell
+def _(wheel_example):
+    from experiments.notebook_ui import trial_flow
+    from renderers.paat_wheels import example_option_html
+
+    _agree = wheel_example.value == "Reward and safety agree"
+    _left, _right = (0.7, 0.3) if _agree else (0.3, 0.7)
+    _comparison = "Right offers less reward and more risk." if _agree else "Right offers more reward and more risk."
+    trial_flow([
+        ("Compare the wheels", example_option_html(_left, 0.2, label="Left"), "Each percentage applies when that wheel is spun."),
+        ("Choose an option", example_option_html(_right, 0.6, label="Right"), _comparison + " Suppose you choose right."),
+        ("See the outcome", "<span>Wheel spin → outcome</span>", f"One of the right option’s two wheels is selected at random. If it is the reward wheel, you have a {_right:.0%} chance of earning a reward."),
+    ])
     return
 
 
@@ -296,12 +308,6 @@ def _(
     )
     mo.vstack(
         [
-            step_header(
-                1,
-                "Play",
-                "Choose an option with the arrow keys or by clicking it. Outcomes are probabilistic, so there is no always-correct answer.",
-                "play",
-            ),
             mo.hstack([task_profile, new_session], justify="start", align="end", gap=1.5, wrap=True),
             mo.Html(
                 render_srcdoc_iframe(
@@ -382,7 +388,6 @@ def _(get_sim, human_df, mo, note, pa, pd, plots, step_header):
     _sim = get_sim()
     _frames = [frame for frame in (human_df, None if _sim is None else _sim["df"]) if frame is not None and not frame.empty]
     _header = step_header(
-        2,
         "Explore",
         "See how relative reward, relative aversive probability, and motivational congruency shaped choices and response times.",
         "explore",
@@ -457,7 +462,6 @@ def _(
     mo.vstack(
         [
             step_header(
-                3,
                 "Simulate",
                 "A trial-wise drift regression feeds the official ssm-simulators angle model; no custom decision process is used.",
                 "simulate",
@@ -575,7 +579,6 @@ def _(fit_settings, fit_source, hierarchical, mo, run_fit, step_header):
     mo.vstack(
         [
             step_header(
-                4,
                 "Fit",
                 "Run an exploratory HSSM fit of the PAAT drift regression and angle-model parameters.",
                 "fit",
@@ -673,7 +676,6 @@ def _(
 ):
     _state = get_fit()
     _header = step_header(
-        5,
         "Check",
         "Inspect sampler diagnostics, a one-simulation truth overlay, posterior predictions, and the collapsing boundary.",
         "check",

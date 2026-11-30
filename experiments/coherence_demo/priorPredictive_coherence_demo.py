@@ -84,13 +84,7 @@ def _(project_root):
 
 @app.cell
 def _(mo):
-    def step_header(number, title, lead, anchor):
-        return mo.Html(
-            f'<div class="exp-step" id="{anchor}">'
-            f'<span class="exp-step__num">{number}</span>'
-            f'<div><h2 class="exp-step__title">{title}</h2>'
-            f'<p class="exp-step__lead">{lead}</p></div></div>'
-        )
+    from experiments.notebook_ui import step_header
 
     def note(html, kind="hint", label=None):
         label_html = (
@@ -163,17 +157,13 @@ def _(mo):
 
 @app.cell
 def _(mo):
+    from experiments.notebook_ui import SECTIONS
+
     mo.sidebar(
         [
             mo.md("### Motion Coherence"),
             mo.nav_menu(
-                {
-                    "#play": "1 · Play",
-                    "#explore": "2 · Explore",
-                    "#simulate": "3 · Simulate",
-                    "#fit": "4 · Fit",
-                    "#check": "5 · Check",
-                },
+                SECTIONS,
                 orientation="vertical",
             ),
         ],
@@ -200,16 +190,7 @@ def _(mo, project_root):
             / "coherenceToDDMHook.png"
         ).read_bytes()
     ).decode("ascii")
-    _steps = "".join(
-        f'<a href="#{anchor}">{label}</a>'
-        for anchor, label in [
-            ("play", "1 · Play"),
-            ("explore", "2 · Explore"),
-            ("simulate", "3 · Simulate"),
-            ("fit", "4 · Fit"),
-            ("check", "5 · Check"),
-        ]
-    )
+    from experiments.notebook_ui import START_LINKS
     mo.vstack(
         [
             mo.Html(
@@ -219,7 +200,7 @@ def _(mo, project_root):
                 "<p>Set three coherence levels, try the left/right motion task in the browser, "
                 "simulate participants with a prior-predictive actor, then fit an HSSM DDM "
                 "whose drift depends on coherence.</p>"
-                f'<div class="exp-hero__steps">{_steps}</div>'
+                f'{START_LINKS}'
                 "</div>"
             ),
             mo.accordion(
@@ -339,46 +320,32 @@ def _(mo):
         value=5,
         label="Trials per level (demo)",
     )
-    demo_restart = mo.ui.button(
-        value=0, on_click=lambda value: value + 1, label="New session"
-    )
-    return demo_restart, demo_trials_per_level, dot_lifetime_s, lvl1, lvl2, lvl3
+    return demo_trials_per_level, dot_lifetime_s, lvl1, lvl2, lvl3
 
 
 @app.cell
-def _(
-    MOTION_CANVAS_HEIGHT,
-    MOTION_CANVAS_WIDTH,
-    MOTION_N_DOTS,
-    MOTION_PREVIEW_HEIGHT,
-    MOTION_PREVIEW_WIDTH,
-    MOTION_SEED,
-    MOTION_SPEED_PX_S,
-    build_coherence_demo_levels,
-    build_coherence_timeline,
-    build_jspsych_runner_html,
-    coherence_runner_config,
-    demo_restart,
-    demo_trials_per_level,
-    dot_lifetime_s,
-    lvl1,
-    lvl2,
-    lvl3,
-    make_motion_coherence_trials,
-    mo,
-    motion_coherence_preview_iframe_html,
-    render_srcdoc_iframe,
-    step_header,
-):
-    import secrets as _secrets
+def _(mo):
+    get_game_settings, set_game_settings = mo.state((0.2, 0.5, 0.8, 0.1, 5))
+    return get_game_settings, set_game_settings
 
-    # Do not depend on exported results: completing a demo must not rebuild its iframe.
-    _ = demo_restart.value
-    demo_session_id = _secrets.token_urlsafe(18)
-    demo_iframe_id = f"coherence-demo-{demo_session_id}"
-    _lifetime = max(0.01, float(dot_lifetime_s.value or 0.1))
 
-    def preview(stim_level: float, label: str):
+@app.cell
+def _(demo_trials_per_level, dot_lifetime_s, lvl1, lvl2, lvl3, mo, set_game_settings):
+    def _start_game(_):
+        set_game_settings((lvl1.value, lvl2.value, lvl3.value, dot_lifetime_s.value, demo_trials_per_level.value))
+
+    new_session = mo.ui.button(label="Start a new session with these settings", on_click=_start_game)
+    return (new_session,)
+
+
+@app.cell
+def _(MOTION_N_DOTS, MOTION_PREVIEW_HEIGHT, MOTION_PREVIEW_WIDTH, MOTION_SEED, MOTION_SPEED_PX_S,
+      demo_trials_per_level, dot_lifetime_s, lvl1, lvl2, lvl3, mo, motion_coherence_preview_iframe_html,
+      new_session, step_header):
+    from experiments.notebook_ui import trial_flow
+
+    _lifetime = float(dot_lifetime_s.value)
+    def _preview(stim_level: float, label: str):
         html = motion_coherence_preview_iframe_html(
             float(stim_level),
             instance_label=label,
@@ -391,12 +358,35 @@ def _(
         )
         return mo.Html(html)
 
-    a = max(0.0, min(1.0, float(lvl1.value)))
-    b = max(0.0, min(1.0, float(lvl2.value)))
-    c = max(0.0, min(1.0, float(lvl3.value)))
-    reps = max(1, min(20, int(demo_trials_per_level.value or 5)))
-    demo_levels = build_coherence_demo_levels(a, b, c, reps_per_level=reps)
-    n_motion = len(demo_levels)
+    _patches = [
+        mo.vstack([_preview(slider.value, label), slider], gap=0.3)
+        for slider, label in ((lvl1, "A"), (lvl2, "B"), (lvl3, "C"))
+    ]
+    mo.vstack([
+        step_header("Play", "Which way are the dots moving?", "play"),
+        mo.md("**Coherence** is the fraction of dots moving together. At 20%, about one dot in five follows the signal. Adjust these previews to see how visible the motion becomes."),
+        mo.hstack(_patches, wrap=True, justify="start"),
+        trial_flow([
+            ("Watch the dots", "<span>Weak → strong motion</span>", "In the task, the signal can point left or right at any strength."),
+            ("Choose a direction", "<kbd>←</kbd> &nbsp; <kbd>→</kbd>", "Press an arrow key. Each trial records your choice and response time."),
+            ("Read the feedback", "<span>Correct or incorrect</span>", "See whether your key matched the direction, then judge a new patch."),
+        ]),
+        mo.accordion({"Session settings": mo.hstack([dot_lifetime_s, demo_trials_per_level], wrap=True)}),
+        new_session,
+    ])
+    return
+
+
+@app.cell
+def _(MOTION_CANVAS_HEIGHT, MOTION_CANVAS_WIDTH, MOTION_N_DOTS, MOTION_SEED, MOTION_SPEED_PX_S,
+      build_coherence_demo_levels, build_coherence_timeline, build_jspsych_runner_html, coherence_runner_config,
+      get_game_settings, make_motion_coherence_trials, mo, render_srcdoc_iframe):
+    import secrets as _secrets
+
+    _a, _b, _c, _lifetime, _reps = get_game_settings()
+    demo_session_id = _secrets.token_urlsafe(18)
+    demo_iframe_id = f"coherence-demo-{demo_session_id}"
+    demo_levels = build_coherence_demo_levels(_a, _b, _c, reps_per_level=_reps)
     _stimulus_params = {
         "n_dots": MOTION_N_DOTS,
         "speed_px_s": MOTION_SPEED_PX_S,
@@ -417,33 +407,8 @@ def _(
             title="Motion coherence demo", session_id=demo_session_id
         ),
     )
-    mo.vstack(
-        [
-            step_header(
-                1,
-                "Play",
-                f"{reps} trials per level ({n_motion} motion trials). "
-                "Preview coherence A/B/C, then run the browser demo with the arrow keys. "
-                "Motion direction is random each trial.",
-                "play",
-            ),
-            mo.hstack(
-                [
-                    mo.vstack([preview(lvl1.value, "A"), lvl1], gap=0.4),
-                    mo.vstack([preview(lvl2.value, "B"), lvl2], gap=0.4),
-                    mo.vstack([preview(lvl3.value, "C"), lvl3], gap=0.4),
-                ],
-                gap=1.0,
-                justify="start",
-                wrap=True,
-            ),
-            mo.hstack(
-                [dot_lifetime_s, demo_trials_per_level, demo_restart],
-                justify="start",
-                align="end",
-                gap=1.5,
-                wrap=True,
-            ),
+    mo.vstack([
+            mo.md(f"**Current session** · {len(demo_levels)} trials at {_a:.0%}, {_b:.0%}, and {_c:.0%} coherence."),
             mo.Html(
                 render_srcdoc_iframe(
                     demo_html,
@@ -513,7 +478,6 @@ def _(
     _stored = get_sim()
     _df = _stored if _stored is not None else pd.DataFrame(columns=FIT_DF_COLUMNS)
     _header = step_header(
-        2,
         "Explore",
         "Compare accuracy and response times from your demo and simulated participants.",
         "explore",
@@ -548,7 +512,7 @@ def _(
                 "n": "trials (count)",
             }
         )
-        _tabs["Your demo"] = mo.vstack(
+        _tabs["Your session"] = mo.vstack(
             [
                 table_html(by_demo_labeled),
                 mo.ui.altair_chart(behavior_summary_charts(by_demo, alt=alt)),
@@ -557,7 +521,7 @@ def _(
         )
     if not _tabs:
         _body = note(
-            "Run the demo (step 1) or simulation (step 3) to populate Explore.",
+            "Play a session or simulate participants to see their choices and response times.",
             kind="empty",
         )
     else:
@@ -707,7 +671,6 @@ def _(
     mo.vstack(
         [
             step_header(
-                3,
                 "Simulate",
                 "Generate synthetic participants with PriorPredictiveActor, then compare them in Explore.",
                 "simulate",
@@ -852,7 +815,7 @@ def _(
 @app.cell
 def _(mo):
     hssm_data_source = mo.ui.radio(
-        options=["Simulated participants", "Your demo"],
+        options=["Simulated participants", "Your session"],
         value="Simulated participants",
         label="Data to fit",
         inline=True,
@@ -891,7 +854,6 @@ def _(fit_settings, hssm_data_source, mo, run_fit, step_header):
     mo.vstack(
         [
             step_header(
-                4,
                 "Fit",
                 "Estimate an HSSM DDM with drift depending on coherence.",
                 "fit",
@@ -921,7 +883,7 @@ def _(
     summarize_posterior,
 ):
     mo.stop(not run_fit.value)
-    _use_demo = hssm_data_source.value == "Your demo"
+    _use_demo = hssm_data_source.value == "Your session"
     fit_df = demo_df if _use_demo else df
     mo.stop(
         fit_df.empty,
@@ -961,7 +923,6 @@ def _(get_fit, matplotlib_image, mo, note, step_header, table_html):
     import hssm.plotting as _hplot
 
     _header = step_header(
-        5,
         "Check",
         "Inspect the posterior and the HSSM model cartoon.",
         "check",
