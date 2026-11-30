@@ -47,6 +47,7 @@ def _(project_root):
     from experiments.coherence_demo.motion_coherence_export import (
         FIT_DF_COLUMNS,
         motion_trials_dataframe,
+        prepare_motion_data,
     )
     from renderers.motion_coherence.motion_coherence_stimulus import (
         motion_coherence_preview_iframe_html,
@@ -71,6 +72,7 @@ def _(project_root):
         fit_hssm_model,
         motion_coherence_preview_iframe_html,
         motion_trials_dataframe,
+        prepare_motion_data,
         np,
         pd,
         project_root,
@@ -231,7 +233,7 @@ def _(mo, project_root):
 **Actor.** `PriorPredictiveActor` draws subject parameters from Gaussian priors, then
 simulates noisy evidence, an argmax (or lapse) choice, and coherence-scaled response times.
 
-**Fit.** HSSM fits a DDM with drift \(v\) regressed on coherence (`stim_level`).
+**Fit.** HSSM fits a DDM with drift \(v\) regressed on signed motion coherence.
 """
                             ),
                             mo.Html(
@@ -780,6 +782,7 @@ def _(
     rt_noise_sd,
     rt_scale,
     rt_scale_sd,
+    prepare_motion_data,
     run_sim,
     set_sim,
     sigma0,
@@ -827,7 +830,7 @@ def _(
             n_subjects=nS,
             ndt=float(ndt.value),
         )
-        set_sim(pd.DataFrame(rows))
+        set_sim(prepare_motion_data(pd.DataFrame(rows)))
 
     _stored = get_sim()
     df = _stored if _stored is not None else pd.DataFrame(columns=FIT_DF_COLUMNS)
@@ -980,19 +983,19 @@ def _(get_fit, matplotlib_image, mo, note, step_header, table_html):
                 )
             )
         _idata_pp = _fit["model"].sample_posterior_predictive(
-            idata=_fit["idata"],
+            dt=_fit["idata"],
             inplace=False,
             include_group_specific=False,
             kind="response",
         )
         _ax_or_grid = _hplot.plot_model_cartoon(
             _fit["model"],
-            idata=_idata_pp,
+            dt=_idata_pp,
             data=_fit["fit_df"],
             predictive_group="posterior_predictive",
             plot_data=True,
             n_samples=20,
-            plot_predictive_samples=True,
+            uncertainty="band",
             bins=100,
             title="HSSM Model Cartoon",
             xlabel="Response time (s)",

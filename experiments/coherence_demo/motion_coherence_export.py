@@ -10,7 +10,36 @@ from runtime.jspsych_export import jspsych_rows_to_dataframe
 
 MOTION_COHERENCE_TASK = "motion_coherence"
 
-FIT_DF_COLUMNS = ["subj", "stim_level", "choice_index", "response", "rt", "correct"]
+TRIAL_COLUMNS = [
+    "subj",
+    "stim_level",
+    "choice_index",
+    "response",
+    "rt",
+    "correct",
+    "correct_index",
+]
+FIT_DF_COLUMNS = [*TRIAL_COLUMNS, "signed_coherence"]
+
+
+def prepare_motion_data(frame: pd.DataFrame) -> pd.DataFrame:
+    """Keep presented direction even at zero coherence and on error trials."""
+    response = frame["response"]
+    correct = frame["correct"]
+    if not response.isin([-1, 1]).all() or not correct.isin([0, 1]).all():
+        raise ValueError(
+            "Motion trials require binary left/right responses and correctness."
+        )
+    target = response.where(correct.eq(1), -response)
+    correct_index = target.eq(1).astype(int)
+    if "correct_index" in frame and not frame["correct_index"].eq(correct_index).all():
+        raise ValueError(
+            "The recorded target direction disagrees with trial correctness."
+        )
+    level = frame["stim_level"].astype(float)
+    if not level.between(0, 1).all():
+        raise ValueError("Coherence must be a proportion between zero and one.")
+    return frame.assign(correct_index=correct_index, signed_coherence=level * target)
 
 
 def is_motion_coherence_row(row: dict[str, Any]) -> bool:
@@ -55,9 +84,19 @@ def motion_row_to_trial_record(
     if stim_level is None:
         stim_level = row["coherence"]
 
+    if choice_idx not in (0, 1):
+        raise ValueError("A motion response must select the left or right key.")
+    direction = row.get("motion_direction")
+    if direction is not None and direction not in ("left", "right"):
+        raise ValueError(f"Unknown motion direction: {direction!r}")
+    target = (
+        int(direction == "right") if direction is not None else row.get("correct_index")
+    )
     correct_val = row.get("correct")
     if correct_val is None:
-        correct_val = int(choice_idx == int(row["correct_index"]))
+        correct_val = int(choice_idx == int(target))
+    if target is None:
+        target = choice_idx if correct_val else 1 - choice_idx
 
     return {
         "subj": int(subj),
@@ -65,7 +104,8 @@ def motion_row_to_trial_record(
         "choice_index": choice_idx,
         "response": -1 if choice_idx == 0 else 1,
         "rt": rt_s,
-        "correct": int(bool(correct_val)),
+        "correct": int(correct_val),
+        "correct_index": int(target),
     }
 
 
@@ -75,9 +115,10 @@ def motion_trials_dataframe(
     subj: int = 0,
 ) -> pd.DataFrame:
     """Build the coherence-demo analysis table from jsPsych export rows."""
-    return jspsych_rows_to_dataframe(
+    frame = jspsych_rows_to_dataframe(
         rows,
         include_row=is_motion_coherence_row,
         row_to_record=lambda flat: motion_row_to_trial_record(flat, subj=subj),
-        columns=FIT_DF_COLUMNS,
+        columns=TRIAL_COLUMNS,
     )
+    return prepare_motion_data(frame)

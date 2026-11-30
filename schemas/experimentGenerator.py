@@ -118,6 +118,7 @@ class ExperimentGenerator:
                         "subj": int(subj),
                         "stim_level": stim_level,
                         "choice_index": choice_idx,
+                        "correct_index": correct_index,
                         "response": response,
                         "rt": float(rt),
                         "correct": int(choice_idx == correct_index),
