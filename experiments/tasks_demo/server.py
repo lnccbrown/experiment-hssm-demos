@@ -23,7 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from experiments.tasks_demo.task_switcher import (  # noqa: E402
+from experiments.tasks_demo.task_switcher import (
     TASK_PAAT,
     TASKS,
     task_href,
@@ -31,6 +31,10 @@ from experiments.tasks_demo.task_switcher import (  # noqa: E402
 
 
 def build_app():
+    # The mounted notebooks run in threads. Load the simulator once before those
+    # threads can enter its mutually importing submodules through different tasks.
+    import ssms  # noqa: F401
+
     builder = marimo.create_asgi_app(quiet=False, include_code=False, token="")
     for _key, _label, notebook, mount in TASKS:
         builder = builder.with_app(
