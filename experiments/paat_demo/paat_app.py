@@ -923,7 +923,11 @@ def _(
                 f"Excluded {_info['timeouts']} missed deadlines and {_info['anticipations']} responses at or below 250 ms. "
                 f"Deadline omissions were {_info['timeout_rate']:.1%} overall and up to {_info['max_participant_timeout_rate']:.1%} for one participant. "
                 "The data cannot identify the congruency intercept on its own. Its row is excluded from interpretation and recovery scoring. "
-                "A comparison with generating values describes only this simulation."
+                + (
+                    "Comparisons with generating values describe this simulation only."
+                    if _truth is not None
+                    else ""
+                )
             )
             if _diagnostics["ok"]:
                 _diagnostic_note = note(
@@ -936,7 +940,12 @@ def _(
             else:
                 _diagnostic_note = note(
                     "; ".join(_diagnostics["issues"])
-                    + ". Truth-in-interval marks are withheld; treat this fit as exploratory.",
+                    + ". Treat these estimates and predictions as exploratory."
+                    + (
+                        " Recovery marks require a fit that passes these checks."
+                        if _truth is not None
+                        else ""
+                    ),
                     kind="warn",
                     label="Diagnostics need attention:",
                 )

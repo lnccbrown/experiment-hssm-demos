@@ -209,7 +209,8 @@ def _(mo, project_root):
 **Actor.** `DdmActor` maps signed evidence to drift \(v\), boundary \(a\), starting point \(z\),
 and non-decision time \(t\), then draws responses from ssm-simulators (`model=ddm`).
 
-**Fit.** HSSM fits a DDM with drift \(v\) regressed on signed motion coherence.
+**Fit.** HSSM fits one drift-diffusion model to the selected trials, pooling across participants.
+Drift varies with signed motion coherence. The other decision parameters are shared across trials.
 """
                             ),
                             mo.Html(

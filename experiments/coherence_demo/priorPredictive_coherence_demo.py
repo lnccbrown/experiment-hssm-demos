@@ -210,7 +210,8 @@ def _(mo, project_root):
 **Actor.** `PriorPredictiveActor` draws subject parameters from Gaussian priors, then
 simulates noisy evidence, an argmax (or lapse) choice, and coherence-scaled response times.
 
-**Fit.** HSSM fits a DDM with drift \(v\) regressed on signed motion coherence.
+**Fit.** HSSM fits one drift-diffusion model to the selected trials, pooling across participants.
+Drift varies with signed motion coherence. The other decision parameters are shared across trials.
 """
                             ),
                             mo.Html(
