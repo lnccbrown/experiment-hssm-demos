@@ -16,7 +16,7 @@ def paat_css() -> str:
     return (_PACKAGE_DIR / "paat_wheels.css").read_text(encoding="utf-8")
 
 
-def _wheel(probability: float, kind: str) -> str:
+def wheel_html(probability: float, kind: str) -> str:
     pct = round(100 * probability)
     label = "Reward" if kind == "reward" else "Aversive"
     return (
@@ -31,7 +31,9 @@ def _wheel(probability: float, kind: str) -> str:
     )
 
 
-def _option(side: str, p_reward: float, p_aversive: float, *, clickable: bool = True) -> str:
+def _option(
+    side: str, p_reward: float, p_aversive: float, *, clickable: bool = True
+) -> str:
     attrs = (
         f' data-side="{html.escape(side)}" role="button" tabindex="0" '
         f'aria-label="Choose the {html.escape(side)} option"'
@@ -42,7 +44,7 @@ def _option(side: str, p_reward: float, p_aversive: float, *, clickable: bool = 
         f'<div class="paat-option"{attrs}>'
         f'<div class="paat-option__side">{html.escape(side.title())} option</div>'
         '<div class="paat-option__wheels">'
-        f"{_wheel(p_reward, 'reward')}{_wheel(p_aversive, 'aversive')}"
+        f"{wheel_html(p_reward, 'reward')}{wheel_html(p_aversive, 'aversive')}"
         "</div></div>"
     )
 
@@ -68,5 +70,7 @@ def choice_screen_html(trial: PAATTrialSpec, *, status_label: str = "") -> str:
     )
 
 
-def example_option_html(p_reward: float = 0.7, p_aversive: float = 0.3) -> str:
-    return f'<div class="paat-example">{_option("example", p_reward, p_aversive, clickable=False)}</div>'
+def example_option_html(
+    p_reward: float = 0.7, p_aversive: float = 0.3, *, label: str = "example"
+) -> str:
+    return f'<div class="paat-example">{_option(label, p_reward, p_aversive, clickable=False)}</div>'

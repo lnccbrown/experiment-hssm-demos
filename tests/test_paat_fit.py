@@ -5,9 +5,9 @@ import pytest
 
 from analysis.paat_analysis import fit_table
 from analysis.paat_fit import (
-    PAATFit,
     V_FORMULA,
     V_HIERARCHICAL_FORMULA,
+    PAATFit,
     build_paat_model,
     fit_diagnostics,
     fit_paat,
@@ -42,7 +42,9 @@ def _fake_fit(
             "sample_stats": {"diverging": diverging},
         }
     )
-    return PAATFit(model=None, idata=idata, data=pd.DataFrame(), hierarchical=False, elapsed_s=0.0)
+    return PAATFit(
+        model=None, idata=idata, data=pd.DataFrame(), hierarchical=False, elapsed_s=0.0
+    )
 
 
 def test_formulas_match_the_paper_model_and_limit_participant_effects_to_drift():
@@ -92,13 +94,19 @@ def test_off_support_congruency_intercept_is_not_scored_for_recovery():
 
 @pytest.mark.slow
 def test_hssm_builds_stock_angle_models_for_individual_and_group_data():
-    individual, _ = fit_table(simulate_players(profile="conference", n_players=1, seed=6))
+    individual, _ = fit_table(
+        simulate_players(profile="conference", n_players=1, seed=6)
+    )
     group, _ = fit_table(simulate_players(profile="conference", n_players=2, seed=7))
     individual_model = build_paat_model(individual, hierarchical=False)
     group_model = build_paat_model(group, hierarchical=True)
 
     assert individual_model.model_name == group_model.model_name == "angle"
-    assert individual_model.loglik_kind == group_model.loglik_kind == "approx_differentiable"
+    assert (
+        individual_model.loglik_kind
+        == group_model.loglik_kind
+        == "approx_differentiable"
+    )
     assert not individual_model.has_lapse
     assert not group_model.has_lapse
     individual_names = set(individual_model.pymc_model.named_vars)
@@ -110,7 +118,9 @@ def test_hssm_builds_stock_angle_models_for_individual_and_group_data():
         for name in group_names
         if name.startswith(("a_", "z_", "t_", "theta_")) and "participant_id" in name
     }
-    assert any(name.startswith("v_") and "participant_id" in name for name in group_names)
+    assert any(
+        name.startswith("v_") and "participant_id" in name for name in group_names
+    )
 
 
 @pytest.mark.slow
@@ -141,22 +151,34 @@ def test_hssm_samples_individual_and_drift_hierarchical_models(n_players, hierar
     if not hierarchical:
         import hssm
 
-        assert fit.model.plot_predictive(
-            dt=predictive,
-            col="congruency_code",
-            uncertainty="band",
-        ) is not None
-        assert hssm.plotting.plot_model_cartoon(
-            fit.model,
-            dt=predictive,
-            obs=0,
-            n_samples=2,
-            uncertainty="band",
-            random_state=2,
-        ) is not None
-        assert hssm.plotting.plot_quantile_probability(
-            fit.model,
-            cond="congruency_code",
-            dt=predictive,
-            n_samples=2,
-        ) is not None
+        from analysis.paat_plots import fitted_choice_time_figure
+
+        figure = fitted_choice_time_figure(fit.model, predictive)
+        assert {ax.get_title().replace("\n", " ") for ax in figure.axes} == {
+            "Reward and safety favor the same option",
+            "Reward and safety favor different options",
+        }
+        assert all(
+            "Safe (−)" in ax.get_xlabel() and "Risky (+)" in ax.get_xlabel()
+            for ax in figure.axes
+        )
+        assert (
+            hssm.plotting.plot_model_cartoon(
+                fit.model,
+                dt=predictive,
+                obs=0,
+                n_samples=2,
+                uncertainty="band",
+                random_state=2,
+            )
+            is not None
+        )
+        assert (
+            hssm.plotting.plot_quantile_probability(
+                fit.model,
+                cond="congruency_code",
+                dt=predictive,
+                n_samples=2,
+            )
+            is not None
+        )

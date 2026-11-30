@@ -8,6 +8,8 @@ It is organized as a modular workflow that combines:
 - simulation and HSSM fitting controls for iterative workflow
 - an HSSM analysis stage with behavior summaries and plots.
 
+Each notebook opens with an unscored trial preview. **Play a session** or **Simulate participants**, then use **Explore**, **Fit**, and **Check** to compare observed choices and response times with model predictions.
+
 ### Run
 
 From this directory:
@@ -44,7 +46,7 @@ Or open in the editor:
 uv run marimo edit experiments/coherence_demo/ssm_coherence_demo.py
 ```
 
-**Probabilistic Selection Task** (a shortened reinforcement-learning + DDM teaching variant based on Pedersen, Frank & Biele 2017): play the task, simulate players, fit the RL-DDM with HSSM, and inspect a single-dataset recovery illustration:
+**Probabilistic Selection Task** (a shortened reinforcement-learning + DDM teaching variant based on Pedersen, Frank & Biele 2017): play the task, simulate participants, fit the RL-DDM with HSSM, and inspect a single-dataset recovery illustration:
 
 ```bash
 uv run marimo run experiments/pst_demo/pst_app.py
@@ -68,11 +70,11 @@ uv run pytest            # fast tests (Python + JavaScript contracts via Node)
 uv run pytest -m slow    # computationally intensive real HSSM fits
 ```
 
-### Notes
+### Reading the fitted results
 
-- The tutorial simulates a **binary left/right motion task** for multiple actors and trials using **jsPsych-style** trial objects in Python; motion previews use **Canvas** in the browser.
-- HSSM fitting is triggered with a dedicated **Run hssm fit** button after simulation.
-- The end-of-pipeline model visualization uses `hssm.plotting.plot_model_cartoon`.
+- **Motion Coherence** compares observed accuracy and mean response time with predictions at each coherence level. The fit uses the presented direction even on error trials. In the standalone variant, a noisy-choice simulator supplies data for a drift-diffusion fit.
+- **PAAT** compares response-time distributions for safe and risky choices when reward and safety favor the same or different options.
+- **PST** compares learning curves and response times for each symbol pair, conditional on the observed feedback history. Simulated Model 6 fits that pass the sampler checks also show a single-dataset recovery illustration.
 
 ### Project docs
 

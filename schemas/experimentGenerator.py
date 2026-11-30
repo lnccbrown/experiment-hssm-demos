@@ -1,3 +1,4 @@
+# ruff: noqa: N999 — preserve the module name used by existing notebooks
 # Experiment-level orchestration: params, ordered trial-generator blocks, and simulation.
 # Merges shared ``display_params`` into each trial and exposes ``all_trials()`` / ``simulate()``.
 # Used by marimo demos and any Python-side batch actor runs.
@@ -12,7 +13,9 @@ from schemas.trial_generator import TrialGenerator
 
 
 class ActorLike(Protocol):
-    def choose(self, stimulus_factors: dict[str, object], ndt: float) -> tuple[int, float]: ...
+    def choose(
+        self, stimulus_factors: dict[str, object], ndt: float
+    ) -> tuple[int, float]: ...
 
 
 class ExperimentGenerator:
@@ -118,6 +121,7 @@ class ExperimentGenerator:
                         "subj": int(subj),
                         "stim_level": stim_level,
                         "choice_index": choice_idx,
+                        "correct_index": correct_index,
                         "response": response,
                         "rt": float(rt),
                         "correct": int(choice_idx == correct_index),
@@ -125,7 +129,9 @@ class ExperimentGenerator:
                 )
         return rows
 
-    def _apply_experiment_params(self, trial: Trial | dict[str, object]) -> dict[str, object]:
+    def _apply_experiment_params(
+        self, trial: Trial | dict[str, object]
+    ) -> dict[str, object]:
         out = dict(trial)
         exp_display = dict(self._experiment_params.get("display_params") or {})
         trial_display = dict(out.get("display_params") or {})
